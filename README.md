@@ -1,49 +1,37 @@
 # FAIRmorph Workbench
 
-> **Prototype Fund application — [read FAIRmorph’s concrete application, PoC results and six-month development plan](https://www.fairmorph.org/guide/prototype-fund/) (German).** This Workbench is the desktop proof of concept, not a finished no-code scientific application. It was developed solely to prepare an application; no grant, selection or official endorsement is claimed. [Detailed technical evidence](https://www.fairmorph.org/guide/prototype-fund-technical/).
+**The local desktop app of FAIRmorph — built with Svelte 5 and Tauri 2.**
 
-**A local-first desktop user interface for FAIRmorph Engine.** Workbench is built with **Svelte 5 and Tauri 2/Rust**. It lets users initialize or open a FAIRmorph project, import unchanged data files, configure and execute a **technical** Engine pipeline, inspect RUN results and verify project integrity, and create/review a dataset-title revision.
+[FAIRmorph](https://www.fairmorph.org/) is open-source software that guides ecological researchers from raw field data to documented, checked and reusable data packages. The Workbench is its desktop interface; all processing, decisions and verification are handled by the [FAIRmorph Engine](https://github.com/FAIRmorph/fairmorph-engine).
 
-**Maturity:** Technical **proof of concept**; package version `0.1.0`. This is **not** a complete scientific curation application or publication client. The [FAIRmorph Engine](https://github.com/FAIRmorph/fairmorph-engine) owns data contracts, source object storage, reviewed decisions, pipeline execution, RUN/2 snapshots and verification. The Workbench is a user interface; it does **not** reinterpret scientific values or infer mappings from file names.
+> **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.0`; not a finished no-code scientific application.
 
-**Built on open-source infrastructure.** Svelte and Tauri provide the desktop application; the separate Polars-based Engine owns transformations, reviewed scientific definitions and verifiable RUN/audit evidence. FAIRmorph builds the **scientific curation layer**, not a proprietary replacement for these tools. Frictionless-based Data Package descriptions and technical validation are planned; repository-specific publishing remains separate future work. [FOSS architecture and detailed technical development plan](https://www.fairmorph.org/guide/prototype-fund-technical/).
+## Download
 
-## What currently works
+The [v0.1.1 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.1) provides packages for **Windows and Linux** with the Engine already bundled. macOS is not part of the MVP. Known issue: a brief [console window flash on Windows](https://github.com/FAIRmorph/fairmorph-workbench/issues/17).
 
-| User task | Workbench behavior | Limit |
+## What the demonstrator shows
+
+**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Planned**: goal of the funded development.
+
+| Task | Status | Details |
 | --- | --- | --- |
-| Connect to Engine | Local process handshake and connection status | A compatible, separately installed Engine is needed for development |
-| New or existing project | Create an Engine project in a new local folder, or open one with `project.json` | Existing directories are not overwritten |
-| Import original data | Select files and assign an **explicit** technical role (`events` or `counts`); display imported source identity/hash | The role names are presently limited; **not** scientific Entity classification |
-| Technical pipeline | Select an existing `fairmorph.pipeline/1` JSON template, bind each declared input to an imported resource, save the project-local draft, register and select it via Engine | No creation of scientific field mappings or arbitrary pipeline editor |
-| Run and verify | Execute a separately selected technical pipeline, inspect returned RUN ID and table summaries, verify project integrity | The UI does not automatically execute a RUN after import or selection |
-| Dataset title | Load the current title, edit a draft, register an immutable revision, and separately confirm approval with a responsible user identity | Title approval is **not** approval of field semantics or a scientific publication |
+| Connect to the Engine | Demonstrated | Local process handshake and connection status |
+| Create or open a project | Demonstrated | New local project folder; existing folders are never overwritten |
+| Import files | Demonstrated | Original files stay unchanged; the app shows each file's checksum |
+| Run a pipeline | Demonstrated | Bind a technical pipeline template to imported files, run it and inspect the result tables |
+| Check integrity | Demonstrated | Verify that sources and RUNs are unchanged |
+| Dataset title | Demonstrated | Edit, register and confirm a versioned title |
+| Guided questions about field meanings, units and missing values | Planned | Core of the funded development phase |
+| Data Package, Darwin Core Archive and EML export from the app | Planned | Available in the Engine as a prototype |
 
-The Workbench does **not** yet provide SourceFieldDefinition interviews, semantic mapping previews, structured scientific findings, complete Entity-profile workflows, generalized EML/DwC-A/PANGAEA/GeoJSON publication, or scientific approval of CS-PHOC. **No AI or LLM integration is required.**
+## Privacy and network
 
-## Try the Workbench locally
+The Workbench runs offline. It has no account, no telemetry, no automatic update check and loads no remote fonts or scripts. Nothing leaves your computer unless you export it yourself.
 
-Requirements: **Node.js 22+**, **pnpm**, **Rust/Cargo**, Tauri 2 platform dependencies, and **Python 3.11+** with the compatible Engine installed. Begin with [installation and environment setup](INSTALL.md), then follow the [user guide](docs/USER-GUIDE.md#1-install-and-start).
+## Try it in five minutes
 
-```bash
-# In a separate checkout of FAIRmorph Engine:
-python -m venv .venv
-# Activate the environment, then:
-python -m pip install -e .
-
-# In the Workbench repository:
-pnpm install --frozen-lockfile
-pnpm check
-pnpm test:frontend
-pnpm test:rust
-pnpm tauri dev
-```
-
-For development, the launcher looks for a sibling `fairmorph-engine/.venv` or an explicitly set `FAIRMORPH_ENGINE_PYTHON` interpreter that can import `fairmorph_engine.cli`. A release build instead bundles a pinned Engine executable in Tauri’s `engine/` resources. The [v0.1.1 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.1) contains automatic Windows/Linux package uploads and tested Engine bundling. Linux packages and portable Windows startup have been manually checked; a [brief Windows console flash](https://github.com/FAIRmorph/fairmorph-workbench/issues/17) remains a known UX issue. These development commands do not independently prove a complete graphical end-to-end workflow.
-
-## A reproducible example
-
-Create two simple CSVs **outside** the project folder.
+Create two small CSVs outside the project folder:
 
 **`events.csv`**
 
@@ -61,30 +49,31 @@ id,count
 2,4
 ```
 
-In the Workbench choose **New Project**, select a parent directory and a new project folder; import these two files with explicit roles `events` and `counts`. Choose a **technical** pipeline JSON template, bind its `events` input to the imported events file, and register/select it. A template using `table.select/1` and `outputs: ["selected_events"]` is provided in the [user guide](docs/USER-GUIDE.md#3-configure-a-technical-pipeline). Then explicitly start the RUN and verify the project.
+Choose **New Project**, import both files with the roles `events` and `counts`, select the technical pipeline template from the [user guide](docs/USER-GUIDE.md#3-configure-a-technical-pipeline), start the RUN and verify the project. You get one verified RUN with a two-row result table; the source files stay untouched.
 
-**Expected outcome:** Two imported resources with Engine-computed SHA-256 digests; a selected immutable pipeline hash; **one** technical RUN with an output table `selected_events` containing **two rows**; and successful integrity verification. The source CSV files remain untouched. This is **technical processing**, not an ecological interpretation or publication.
+## Develop
 
-## Documentation
-
-- **[Installation](INSTALL.md)** — prerequisites, local Engine setup and development launch.
-- **[Workbench user guide](docs/USER-GUIDE.md)** — install, screen-by-screen example, configuration, expected results and troubleshooting.
-- **[Architecture and boundaries](docs/ARCHITECTURE.md)** — UI versus Engine responsibilities, project files, explicit decisions, test coverage and limits.
-- **[Engine usage and contracts](https://github.com/FAIRmorph/fairmorph-engine/blob/main/README.md)** — CLI, review/approval, RUN/2 and data contract details.
-- **[Independent real-data validation](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md)** — evidence from original CS-PHOC data. **This is Engine and dataset-specific validation code, not an automated Workbench UI test.**
-
-## Quality checks
+Requirements: **Node.js 22+**, **pnpm**, **Rust/Cargo**, the Tauri 2 platform dependencies and **Python 3.11+** with the Engine installed in a sibling `fairmorph-engine/.venv` (or set `FAIRMORPH_ENGINE_PYTHON`). Details: [installation](INSTALL.md).
 
 ```bash
+pnpm install --frozen-lockfile
 pnpm check
 pnpm test:frontend
 pnpm test:rust
-# With a compatible Engine installed and FAIRMORPH_ENGINE_PYTHON set:
-node scripts/test-project-setup.mjs
+pnpm tauri dev
 ```
 
-The project-setup integration test uses **synthetic CSVs** and verifies that Engine import, pipeline registration/selection and project integrity work without changing the source or silently running a pipeline. Rust and frontend tests exercise the bridge and UI rules, but **native dialogs and the full Tauri window still need manual end-to-end review on the target OS**.
+With a compatible Engine installed, `node scripts/test-project-setup.mjs` runs an integration test with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system. Some UI labels are currently German.
 
-**Current UI language:** Some labels and feedback are currently German. These English documentation pages describe the existing controls; they do not claim UI localization has been implemented.
+## Documentation
 
-License: [MIT](LICENSE).
+- **[Installation](INSTALL.md)** — prerequisites, Engine setup and development launch
+- **[User guide](docs/USER-GUIDE.md)** — screen-by-screen example, expected results and troubleshooting
+- **[Architecture and boundaries](docs/ARCHITECTURE.md)** — UI versus Engine responsibilities, project files and tests
+- **[Engine](https://github.com/FAIRmorph/fairmorph-engine)** — CLI, decisions, RUNs and data contracts
+
+## Development
+
+FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. The Workbench never interprets scientific values or infers mappings from file names — those decisions stay with researchers. FAIRmorph itself does not use AI to interpret data.
+
+Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under [MIT](LICENSE).
