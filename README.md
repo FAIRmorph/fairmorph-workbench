@@ -10,16 +10,18 @@
 
 The [v0.1.1 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.1) provides packages for **Windows and Linux** with the Engine already bundled. macOS is not part of the MVP. Known issue: a brief [console window flash on Windows](https://github.com/FAIRmorph/fairmorph-workbench/issues/17).
 
-## What works today
+## What the demonstrator shows
+
+**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Planned**: goal of the funded development.
 
 | Task | Status | Details |
 | --- | --- | --- |
-| Connect to the Engine | Works today | Local process handshake and connection status |
-| Create or open a project | Works today | New local project folder; existing folders are never overwritten |
-| Import files | Works today | Original files stay unchanged; the app shows each file's checksum |
-| Run a pipeline | Works today | Bind a technical pipeline template to imported files, run it and inspect the result tables |
-| Check integrity | Works today | Verify that sources and RUNs are unchanged |
-| Dataset title | Works today | Edit, register and confirm a versioned title |
+| Connect to the Engine | Demonstrated | Local process handshake and connection status |
+| Create or open a project | Demonstrated | New local project folder; existing folders are never overwritten |
+| Import files | Demonstrated | Original files stay unchanged; the app shows each file's checksum |
+| Run a pipeline | Demonstrated | Bind a technical pipeline template to imported files, run it and inspect the result tables |
+| Check integrity | Demonstrated | Verify that sources and RUNs are unchanged |
+| Dataset title | Demonstrated | Edit, register and confirm a versioned title |
 | Guided questions about field meanings, units and missing values | Planned | Core of the funded development phase |
 | Data Package, Darwin Core Archive and EML export from the app | Planned | Available in the Engine as a prototype |
 
