@@ -76,4 +76,4 @@ With a compatible Engine installed, `node scripts/test-project-setup.mjs` runs a
 
 FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. The Workbench never interprets scientific values or infers mappings from file names — those decisions stay with researchers. FAIRmorph itself does not use AI to interpret data.
 
-Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under [MIT](LICENSE).
+Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
