@@ -11,7 +11,8 @@ const identifier = pkg.identifier || 'org.fairmorph.workbench';
 const isPrivate = Boolean(pkg.private);
 const description = pkg.description;
 const shortDescription = pkg.shortDescription || description.split(',')[0];
-const license = pkg.license || 'MIT';
+const license = pkg.license || 'Apache-2.0';
+const copyrightHolder = pkg.copyright || 'Titus Keuler';
 const keywords = Array.isArray(pkg.keywords) ? pkg.keywords : [];
 
 // Autoren-Normalisierung
@@ -57,7 +58,7 @@ if (fs.existsSync(tauriPath)) {
 
   if (tauri.bundle) {
     tauri.bundle.publisher = publisherFormatted;
-    tauri.bundle.copyright = `Copyright © ${currentYear} ${authorName}`;
+    tauri.bundle.copyright = `Copyright © ${currentYear} ${copyrightHolder}`;
     tauri.bundle.license = license;
     tauri.bundle.shortDescription = shortDescription;
     tauri.bundle.longDescription = description;

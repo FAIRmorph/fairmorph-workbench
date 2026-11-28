@@ -12,7 +12,8 @@
     "email": "contact@fairmorph.org",
     "url": "https://www.fairmorph.org"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
+  "copyright": "Titus Keuler",
   "homepage": "https://www.fairmorph.org",
   "documentation": "https://github.com/FAIRmorph/fairmorph-workbench/blob/main/docs/USER-GUIDE.md",
   "bugs": {
