@@ -4,7 +4,9 @@
  * pup_count is open; with the answer of the CS-PHOC documentation nothing is
  * changed; with "an empty cell means no pups present" exactly the empty pup_count
  * cells are converted and the first RUN stays unchanged.
- * Run with: node scripts/test-example.mjs (Engine installed in Python).
+ * Run with: node scripts/test-example.mjs (Engine installed in Python), or with
+ * FAIRMORPH_ENGINE_EXECUTABLE=<path> to drive a bundled (PyInstaller) Engine instead.
+ * The project lies in a folder with spaces in its name, as people name them.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -13,15 +15,19 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const python = process.env.FAIRMORPH_ENGINE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+const bundled = process.env.FAIRMORPH_ENGINE_EXECUTABLE;
+const engine = bundled
+  ? { program: resolve(bundled), prefix: [], label: 'bundled Engine' }
+  : { program: python, prefix: ['-m', 'fairmorph_engine.cli'], label: 'Engine in Python' };
 const example = resolve('examples', 'cs-phoc');
 const manifest = JSON.parse(readFileSync(join(example, 'example.json'), 'utf8'));
 const root = mkdtempSync(join(tmpdir(), 'fairmorph-example-integration-'));
-const project = join(root, 'example.fairmorph');
+const project = join(root, 'FAIRmorph projects', 'CS-PHOC example.fairmorph');
 const drafts = join(project, 'configurations', 'drafts');
 const tester = 'Automated test identity';
 
 function cli(command, args = [], success = true) {
-  const result = spawnSync(python, ['-m', 'fairmorph_engine.cli', command, '--project', project, ...args], {
+  const result = spawnSync(engine.program, [...engine.prefix, command, '--project', project, ...args], {
     encoding: 'utf8', timeout: 300_000, maxBuffer: 256 * 1024 * 1024
   });
   if (result.error) throw result.error;
@@ -102,8 +108,8 @@ try {
   // The first RUN is unchanged and still verifies.
   assert.deepEqual(cli('show-run', ['--run-id', first.run_id]).counts, { changed: 0, rejected: 0, finding: 0 });
   assert.equal(cli('list-runs').runs.length, 2);
-  console.log('Example integration PASS: refused while open / documented answer: 536 events, 16,940 '
-    + 'occurrences, 0 changes / other answer: 200 located changes, 17,140 occurrences / first RUN unchanged');
+  console.log(`Example integration PASS (${engine.label}): refused while open / documented answer: 536 events, 16,940 `
+    + `occurrences, 0 changes / other answer: 200 located changes, 17,140 occurrences / first RUN unchanged`);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
