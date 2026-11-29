@@ -3,7 +3,7 @@
   "@type": "SoftwareSourceCode",
   "identifier": "org.fairmorph.workbench",
   "name": "FAIRmorph Workbench",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "description": "Local-first Svelte/Tauri proof-of-concept desktop app for FAIRmorph: a project from a prepared rule file, questions about open fields, confirmed decisions, verified RUNs with a value audit and a Darwin Core Archive with EML, all processed by the FAIRmorph Engine.",
   "private": true,
   "license": "https://spdx.org/licenses/Apache-2.0",

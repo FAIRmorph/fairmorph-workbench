@@ -3,7 +3,7 @@ message: "If you use this software, please cite it using the metadata from this 
 type: software
 title: "FAIRmorph Workbench"
 abstract: "Local-first Svelte/Tauri proof-of-concept desktop app for FAIRmorph: a project from a prepared rule file, questions about open fields, confirmed decisions, verified RUNs with a value audit and a Darwin Core Archive with EML, all processed by the FAIRmorph Engine."
-version: 0.1.6
+version: 0.2.0
 date-released: "2026-11-29"
 license: Apache-2.0
 repository-code: "https://github.com/fairmorph/fairmorph-workbench"
