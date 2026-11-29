@@ -14,6 +14,7 @@ export const en = {
     working: 'Working …',
     switchProject: 'Open or create another project',
     dismiss: 'Dismiss',
+    required: 'required',
     logo: 'FAIRmorph logo',
     continueTo: (step: string) => `Continue: ${step}`,
     continueLocked: 'Available once this step is done.'
@@ -46,7 +47,6 @@ export const en = {
   stepState: { locked: 'not yet available', todo: 'to do', done: 'done' },
   person: {
     label: 'Your name',
-    required: 'required',
     hint: 'Your name goes with every confirmation, so it is clear who decided what.',
     needed: 'Please enter it before you start – every confirmation carries your name.',
     local: 'It stays on your computer: nothing is uploaded or processed elsewhere.'

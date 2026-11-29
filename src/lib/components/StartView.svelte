@@ -5,6 +5,7 @@
   import { workbench as wb } from '$lib/workbench.svelte';
   import Badge from './Badge.svelte';
   import PersonName from './PersonName.svelte';
+  import Required from './Required.svelte';
 
   let name = $state('');
   let parent = $state('');
@@ -40,7 +41,7 @@
 <h2 id="start-title" class="start-title">{t.start.heading}</h2>
 <p class="lead">{t.start.intro}</p>
 <section aria-labelledby="start-title" class="start">
-  <PersonName id="start-person" required />
+  <PersonName id="start-person" />
 </section>
 
 <div class="cards">
@@ -54,16 +55,16 @@
   <section aria-labelledby="new-title">
     <h3 id="new-title">{t.start.newHeading} <Badge label="real" /></h3>
     <p class="note">{t.start.newText}</p>
-    <label for="new-name">{t.start.name}</label>
-    <input id="new-name" type="text" bind:value={name} disabled={!!wb.busy} />
-    <span class="label">{t.start.location}</span>
+    <label for="new-name">{t.start.name}<Required /></label>
+    <input id="new-name" type="text" required bind:value={name} disabled={!!wb.busy} />
+    <span class="label">{t.start.location}<Required /></span>
     <div class="row">
       <button onclick={chooseLocation} disabled={!!wb.busy}>{t.start.chooseLocation}</button>
       {#if parent}<code>{parent}</code>{/if}
     </div>
     {#if target}<p class="note">{t.start.folderPreview(target)}</p>{/if}
 
-    <span class="label">{t.start.rulesFile} <Badge label="prepared" /></span>
+    <span class="label">{t.start.rulesFile}<Required /> <Badge label="prepared" /></span>
     <p class="note">{t.start.rulesHint}</p>
     <div class="row">
       <button onclick={chooseRules} disabled={!!wb.busy}>{t.start.chooseRules}</button>
@@ -71,7 +72,7 @@
     </div>
     {#if template}
       {#each template.inputs as input (input.name)}
-        <span class="label">{t.start.inputFile(input.name)}</span>
+        <span class="label">{t.start.inputFile(input.name)}<Required /></span>
         <div class="row">
           <button onclick={() => chooseFile(input.name, input.format)} disabled={!!wb.busy}>{t.start.chooseFile}</button>
           {#if files[input.name]}<code>{sourceFileName(files[input.name])}</code>{/if}

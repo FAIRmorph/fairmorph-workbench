@@ -4,6 +4,7 @@
   import { t } from '$lib/i18n';
   import { workbench as wb } from '$lib/workbench.svelte';
   import PersonName from './PersonName.svelte';
+  import Required from './Required.svelte';
 
   let { field }: { field: string } = $props();
 
@@ -87,32 +88,32 @@
     </div>
 
     <div class="answers">
-      <label for="answer-description">{t.questions.description}</label>
-      <input id="answer-description" type="text" bind:value={description} disabled={!!wb.busy} />
+      <label for="answer-description">{t.questions.description}<Required /></label>
+      <input id="answer-description" type="text" required bind:value={description} disabled={!!wb.busy} />
       <label for="answer-unit">{t.questions.unit}</label>
       <input id="answer-unit" type="text" bind:value={unit} disabled={!!wb.busy} />
-      <label for="answer-zero">{t.questions.zero}</label>
-      <select id="answer-zero" bind:value={zero} disabled={!!wb.busy}>
+      <label for="answer-zero">{t.questions.zero}<Required /></label>
+      <select id="answer-zero" required bind:value={zero} disabled={!!wb.busy}>
         <option value="">{t.questions.choose}</option>
         {#each ZERO_OPTIONS as option (option)}<option value={option}>{t.zeroMeanings[option]}</option>{/each}
       </select>
       {#if facts.empty > 0}
         <fieldset>
-          <legend>{t.questions.empty}</legend>
+          <legend>{t.questions.empty}<Required /></legend>
           <label class="inline"><input type="radio" name="answer-empty" value={false} bind:group={emptyAsZero} disabled={!!wb.busy} />
             {t.questions.emptyMissing}</label>
           <label class="inline"><input type="radio" name="answer-empty" value={true} bind:group={emptyAsZero} disabled={!!wb.busy} />
             {t.questions.emptyZero}</label>
-          <label for="answer-empty">{t.questions.emptyWords}</label>
-          <input id="answer-empty" type="text" bind:value={emptyMeaning} disabled={!!wb.busy} />
+          <label for="answer-empty">{t.questions.emptyWords}<Required /></label>
+          <input id="answer-empty" type="text" required bind:value={emptyMeaning} disabled={!!wb.busy} />
           {#if emptyAsZero}
             <p class="note">{t.questions.emptyZeroNote(facts.empty)}
               {#if type && !numeric}<strong>{t.questions.emptyZeroNumber}</strong>{/if}</p>
           {/if}
         </fieldset>
       {/if}
-      <label for="answer-type">{t.questions.type}</label>
-      <select id="answer-type" bind:value={type} disabled={!!wb.busy}>
+      <label for="answer-type">{t.questions.type}<Required /></label>
+      <select id="answer-type" required bind:value={type} disabled={!!wb.busy}>
         <option value="">{t.questions.choose}</option>
         {#each TYPE_OPTIONS as option (option)}<option value={option}>{t.types[option]}</option>{/each}
       </select>

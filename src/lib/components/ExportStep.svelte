@@ -7,6 +7,7 @@
   import Badge from './Badge.svelte';
   import StepFooter from './StepFooter.svelte';
   import PersonName from './PersonName.svelte';
+  import Required from './Required.svelte';
 
   const LICENSES = [
     ['https://creativecommons.org/publicdomain/zero/1.0/legalcode', 'CC0 1.0'],
@@ -65,8 +66,8 @@
     <p class="status" class:done={!!approved}>
       {approved ? t.export.datasetConfirmed(approved.confirmed_by, when(approved.confirmed_at)) : t.export.datasetNone}</p>
     <div class="form" oninput={() => (edited = true)} onchange={() => (edited = true)}>
-      <label for="title">{t.export.title}</label>
-      <input id="title" type="text" bind:value={title} maxlength="255" disabled={!!wb.busy} />
+      <label for="title">{t.export.title}<Required /></label>
+      <input id="title" type="text" required bind:value={title} maxlength="255" disabled={!!wb.busy} />
       <label for="abstract">{t.export.abstract}</label>
       <textarea id="abstract" rows="3" bind:value={abstractText} disabled={!!wb.busy}></textarea>
       <label for="license">{t.export.license}</label>
@@ -78,7 +79,7 @@
         <legend>{t.export.creator}</legend>
         <div class="pair">
           <label>{t.export.givenName}<input type="text" bind:value={creator.given_name} disabled={!!wb.busy} /></label>
-          <label>{t.export.surname}<input type="text" bind:value={creator.surname} disabled={!!wb.busy} /></label>
+          <label>{t.export.surname}<Required /><input type="text" required bind:value={creator.surname} disabled={!!wb.busy} /></label>
         </div>
         <label>{t.export.organization}<input type="text" bind:value={creator.organization} disabled={!!wb.busy} /></label>
         <label>{t.export.orcid}<input type="text" bind:value={creator.orcid} disabled={!!wb.busy} /></label>
@@ -89,7 +90,7 @@
           <legend>{t.export.contact}</legend>
           <div class="pair">
             <label>{t.export.givenName}<input type="text" bind:value={contact.given_name} disabled={!!wb.busy} /></label>
-            <label>{t.export.surname}<input type="text" bind:value={contact.surname} disabled={!!wb.busy} /></label>
+            <label>{t.export.surname}<Required /><input type="text" required bind:value={contact.surname} disabled={!!wb.busy} /></label>
           </div>
           <label>{t.export.email}<input type="email" bind:value={contact.email} disabled={!!wb.busy} /></label>
         </fieldset>
