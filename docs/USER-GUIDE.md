@@ -136,6 +136,17 @@ In **Configure Rule File** (`Regeldatei konfigurieren`):
 
 If you select the rule file without confirming it, the RUN is refused: the Engine reports *approval required* and names the unconfirmed rule set or fields, and the Workbench refreshes the confirmation status.
 
+### Answer the questions about an open field
+
+A prepared rule file can leave a field open (`"fairmorph": {"status": "unresolved"}`) when its meaning still has to be decided. Such a field cannot be confirmed, and a step that uses it blocks the RUN with *approval required*. In the confirmation status, click **Answer Questions** (`Fragen beantworten`) next to the field:
+
+1. The Workbench shows facts from the imported file: the number of cells, how many hold `0`, how many are empty, and the most frequent values. It offers **no suggested answer**.
+2. Answer what the field holds and what is counted, what `0` means, what an empty cell means (if there are empty cells), the data type and, for numbers, the limits – for a count, for example, whole numbers with a minimum of 0.
+3. Click **Save Answer as New Revision** (`Antwort als neue Revision speichern`). The Engine writes a new rule file that names the previous one as its parent; the previous rule file is unchanged. The rule set and the other fields keep their confirmations; the answered field is unconfirmed.
+4. Click **Confirm Field** (`Feld bestätigen`) with your name, then **4. Select Rule File** (`4. Regeldatei auswählen`) to make the new revision active.
+
+Values outside a limit are kept and reported as findings in the RUN's audit; values that do not match the data type are rejected and listed with their original text. **Change Answer** (`Antwort ändern`) repeats the steps for a defined field and produces a further revision.
+
 ## 4. Execute and verify a RUN
 
 In **Execute RUN/2** (`RUN/2 ausführen`), click **Start RUN** (`RUN starten`) **after** confirming and selecting the rule file. The Workbench passes only the project path to the Engine's `run`; the Engine uses the project's selected rule file and checks its confirmations.
@@ -193,7 +204,7 @@ With the compatible Engine installed and its interpreter selected:
 node scripts/test-project-setup.mjs
 ```
 
-The Node integration test creates temporary synthetic CSVs, invokes the actual Engine CLI, tests SHA-256 and source immutability, registers a rule file, checks that an unconfirmed rule file is refused with `approval_required`, confirms it as a whole (open fields stay open), selects it, and verifies that project setup **does not execute a RUN**. It is **not** a test of the full visual Tauri application or manual native dialogs. CI separately runs Linux frontend/Rust checks, Windows checks, and the pinned Engine setup integration where configured.
+The Node integration test creates temporary synthetic CSVs, invokes the actual Engine CLI, tests SHA-256 and source immutability, registers a rule file, checks that an unconfirmed rule file is refused with `approval_required`, confirms it as a whole (open fields stay open), answers an open field as a new revision and confirms that field, selects the rule file, and verifies that project setup **does not execute a RUN**. It is **not** a test of the full visual Tauri application or manual native dialogs. CI separately runs Linux frontend/Rust checks, Windows checks, and the pinned Engine setup integration where configured.
 
 For genuine scientific input and full recorded-data checks, see [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). That test exercises the Engine and dataset-specific validation scripts—not the Workbench UI.
 

@@ -5,8 +5,8 @@
   import { listen } from '@tauri-apps/api/event';
   import {
     ApprovedDatasetMetadata, DatasetMetadataStatus, HandshakeResult,
-    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, ProjectVerification, ExistingProjectResources, engineErrorCode,
-    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type ProjectVerificationResult, type ExistingProjectResource
+    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, engineErrorCode,
+    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type FieldFactsInfo, type ProjectVerificationResult, type ExistingProjectResource
   } from '$lib/engine-protocol';
 
   let project = $state('');
@@ -24,6 +24,21 @@
   let selectedRulesSha = $state('');
   let rulesApproval = $state<RulesApprovalInfo | null>(null);
   let rulesConfirmer = $state('');
+  let parentRulesSha = $state('');
+  let questionField = $state('');
+  let facts = $state<FieldFactsInfo | null>(null);
+  let answerType = $state('');
+  let answerDescription = $state('');
+  let answerUnit = $state('');
+  let answerMinimum = $state('');
+  let answerMaximum = $state('');
+  let answerZero = $state('');
+  let answerEmptyMeaning = $state('');
+  let answerBasis = $state('');
+  let answerReady = $derived(!!facts && !!answerType && !!answerDescription.trim() && !!answerZero
+    && (facts.empty === 0 || !!answerEmptyMeaning.trim())
+    && (!answerMinimum.trim() || Number.isFinite(Number(answerMinimum)))
+    && (!answerMaximum.trim() || Number.isFinite(Number(answerMaximum))));
   let resourceProject = $state('');
   let projectResources = $state<ExistingProjectResource[]>([]);
   let resourcesBusy = $state(false);
@@ -65,6 +80,8 @@
     rulesSha = '';
     selectedRulesSha = '';
     rulesApproval = null;
+    parentRulesSha = '';
+    closeQuestions();
     rulesError = '';
     rulesMessage = '';
     resourceProject = '';
@@ -335,9 +352,96 @@
       rulesApproval = RulesApproval.parse(await invoke('confirm_project_rules', {
         project: resourceProject,
         rulesSha256: rulesSha,
-        confirmedBy: rulesConfirmer.trim()
+        confirmedBy: rulesConfirmer.trim(),
+        fields: null
       }));
       rulesMessage = 'Regelsatz und alle definierten Felder ausdrücklich bestätigt.';
+    } catch (e) {
+      rulesError = String(e);
+    } finally {
+      rulesBusy = false;
+    }
+  }
+
+  function closeQuestions() {
+    questionField = '';
+    facts = null;
+  }
+
+  /** Open the questions for one field. Only the person's own earlier answer is shown again. */
+  async function openQuestions(key: string) {
+    if (!rulesSha || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
+    try {
+      const result = FieldFacts.parse(await invoke('inspect_project_field', {
+        project: resourceProject, rulesSha256: rulesSha, field: key
+      }));
+      const own = result.definition?.fairmorph.status === 'defined' ? result.definition : null;
+      const constraints = (own?.constraints ?? {}) as { minimum?: number; maximum?: number };
+      const extension = (own?.fairmorph ?? {}) as Record<string, unknown>;
+      const meanings = (extension.missing_meanings ?? {}) as Record<string, string>;
+      answerType = own ? String(own.type ?? '') : '';
+      answerDescription = own ? String(own.description ?? '') : '';
+      answerUnit = own ? String(extension.counting_unit ?? '') : '';
+      answerMinimum = constraints.minimum !== undefined ? String(constraints.minimum) : '';
+      answerMaximum = constraints.maximum !== undefined ? String(constraints.maximum) : '';
+      answerZero = own ? String(extension.zero_meaning ?? '') : '';
+      answerEmptyMeaning = meanings[''] ?? '';
+      answerBasis = own ? String(extension.basis ?? '') : '';
+      facts = result;
+      questionField = key;
+    } catch (e) {
+      rulesError = String(e);
+    } finally {
+      rulesBusy = false;
+    }
+  }
+
+  async function saveAnswer() {
+    if (!facts || !answerReady || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
+    const parent = rulesSha;
+    try {
+      const revised = RevisedField.parse(await invoke('answer_project_field', {
+        project: resourceProject,
+        rulesSha256: parent,
+        answer: {
+          field: questionField,
+          field_type: answerType,
+          description: answerDescription,
+          counting_unit: answerUnit.trim() || null,
+          minimum: answerMinimum.trim() ? Number(answerMinimum) : null,
+          maximum: answerMaximum.trim() ? Number(answerMaximum) : null,
+          zero_meaning: answerZero,
+          empty_meaning: facts.empty > 0 ? answerEmptyMeaning : null,
+          basis: answerBasis.trim() || null
+        }
+      }));
+      rulesSha = revised.rules_sha256;
+      parentRulesSha = revised.parent_sha256;
+      selectedRulesSha = '';
+      rulesApproval = await readRulesStatus(resourceProject, rulesSha);
+      closeQuestions();
+      rulesMessage = 'Antwort zu ' + revised.field.key + ' als neue Revision der Regeldatei gespeichert. Sie zählt, sobald sie bestätigt ist; danach die neue Revision auswählen.';
+    } catch (e) {
+      rulesError = String(e);
+    } finally {
+      rulesBusy = false;
+    }
+  }
+
+  async function confirmField(key: string) {
+    if (!rulesSha || !rulesConfirmer.trim() || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
+    try {
+      rulesApproval = RulesApproval.parse(await invoke('confirm_project_rules', {
+        project: resourceProject, rulesSha256: rulesSha,
+        confirmedBy: rulesConfirmer.trim(), fields: [key]
+      }));
+      rulesMessage = 'Feld ' + key + ' ausdrücklich bestätigt.';
     } catch (e) {
       rulesError = String(e);
     } finally {
@@ -369,7 +473,7 @@
     try {
       const response = HandshakeResult.parse(await invoke('engine_handshake'));
       for (const command of [
-        'init-project', 'import-resource', 'register-rules', 'show-rules', 'confirm-rules', 'select-rules', 'run', 'show-dataset-metadata',
+        'init-project', 'import-resource', 'register-rules', 'show-rules', 'confirm-rules', 'inspect-field', 'revise-field', 'select-rules', 'run', 'show-dataset-metadata',
         'stage-dataset-metadata', 'approve-dataset-metadata'
       ]) {
         if (!response.commands.includes(command)) {
@@ -659,13 +763,14 @@
         <button onclick={registerRules} disabled={!rulesSaved || rulesBusy || busy || setupBusy || !!rulesSha}>2. Regeldatei registrieren</button>
         {#if rulesSha}
           <p class="note">Registrierte Regeldatei (SHA-256): <code>{rulesSha}</code></p>
+          {#if parentRulesSha}<p class="note">Revision von <code>{parentRulesSha}</code></p>{/if}
         {/if}
         {#if rulesApproval && rulesApproval.rules_sha256 === rulesSha}
           <h3>Bestätigungsstatus</h3>
           <p>Regelsatz: {#if rulesApproval.rule_set.confirmation}<strong>bestätigt</strong> von {rulesApproval.rule_set.confirmation.confirmed_by} ({rulesApproval.rule_set.confirmation.confirmed_at}){:else}<strong>unbestätigt</strong>{/if}</p>
           {#if rulesApproval.fields.length}
             <table>
-              <thead><tr><th>Feld</th><th>Stand</th><th>Verwendet von</th><th>Bestätigung</th></tr></thead>
+              <thead><tr><th>Feld</th><th>Stand</th><th>Verwendet von</th><th>Bestätigung</th><th></th></tr></thead>
               <tbody>
                 {#each rulesApproval.fields as field (field.key)}
                   <tr>
@@ -673,6 +778,16 @@
                     <td>{field.status === 'defined' ? 'definiert' : 'offen'}</td>
                     <td>{field.used_by.length ? field.used_by.join(', ') : '–'}</td>
                     <td>{field.confirmation ? field.confirmation.confirmed_by + ' (' + field.confirmation.confirmed_at + ')' : 'unbestätigt'}</td>
+                    <td>
+                      {#if field.used_by.length}
+                        <button onclick={() => openQuestions(field.key)} disabled={rulesBusy || busy}>
+                          {field.status === 'unresolved' ? 'Fragen beantworten' : 'Antwort ändern'}
+                        </button>
+                      {/if}
+                      {#if field.status === 'defined' && !field.confirmation}
+                        <button onclick={() => confirmField(field.key)} disabled={!rulesConfirmer.trim() || rulesBusy || busy}>Feld bestätigen</button>
+                      {/if}
+                    </td>
                   </tr>
                 {/each}
               </tbody>
@@ -680,6 +795,64 @@
             <p class="note">Offene Felder können nicht bestätigt werden. Nur bestätigte Felder werden auf die Daten angewendet; Felder, die kein Schritt verwendet, blockieren den RUN nicht.</p>
           {:else}
             <p class="note">Die Regeldatei enthält keine Felddefinitionen.</p>
+          {/if}
+          {#if facts && questionField}
+            <div class="question" aria-labelledby="question-title">
+              <h3 id="question-title">Fragen zu <code>{questionField}</code></h3>
+              <p class="note">Die Werte stammen unverändert aus der importierten Datei. Die Workbench schlägt keine Antwort vor; Ihre Antwort zählt, sobald Sie sie bestätigen.</p>
+              <p>{facts.cells} Zellen · <strong>{facts.zero}</strong> mit <code>0</code> · <strong>{facts.empty}</strong> leer · {facts.distinct_values} verschiedene Werte</p>
+              {#if facts.samples.length}
+                <table>
+                  <thead><tr><th>Beispielwert</th><th>Anzahl</th></tr></thead>
+                  <tbody>
+                    {#each facts.samples as sample (sample.value)}
+                      <tr><td><code>{sample.value}</code></td><td>{sample.count}</td></tr>
+                    {/each}
+                  </tbody>
+                </table>
+              {/if}
+              <label for="answer-description">Was enthält das Feld, was wird gezählt?</label>
+              <input id="answer-description" type="text" bind:value={answerDescription} disabled={rulesBusy} />
+              <label for="answer-unit">Zähleinheit (optional, z. B. Individuen)</label>
+              <input id="answer-unit" type="text" bind:value={answerUnit} disabled={rulesBusy} />
+              <label for="answer-zero">Was bedeutet <code>0</code>?</label>
+              <select id="answer-zero" bind:value={answerZero} disabled={rulesBusy}>
+                <option value="">Bitte wählen</option>
+                <option value="true_zero">Gezählt, keine gefunden</option>
+                <option value="absence">Abwesenheit festgestellt</option>
+                <option value="not_applicable">Trifft nicht zu</option>
+                <option value="unknown">Unbekannt</option>
+                <option value="other">Andere Bedeutung</option>
+              </select>
+              {#if facts.empty > 0}
+                <fieldset>
+                  <legend>Was bedeutet eine leere Zelle?</legend>
+                  <label for="answer-empty">Kein Wert erfasst (fehlend, nicht 0) – Bedeutung:</label>
+                  <input id="answer-empty" type="text" bind:value={answerEmptyMeaning} disabled={rulesBusy} />
+                  <p class="note">Geplant: „keine Tiere vorhanden“ als bestätigte Umwandlung leerer Zellen in <code>0</code>.</p>
+                </fieldset>
+              {/if}
+              <label for="answer-type">Welche Werte sind gültig? Datentyp</label>
+              <select id="answer-type" bind:value={answerType} disabled={rulesBusy}>
+                <option value="">Bitte wählen</option>
+                <option value="integer">Ganze Zahl</option>
+                <option value="number">Zahl mit Dezimalstellen</option>
+                <option value="string">Text</option>
+                <option value="date">Datum (JJJJ-MM-TT)</option>
+                <option value="boolean">Ja/Nein</option>
+              </select>
+              {#if answerType === 'integer' || answerType === 'number'}
+                <div class="setup-inline">
+                  <label>Minimum (optional)<input type="text" inputmode="decimal" bind:value={answerMinimum} disabled={rulesBusy} /></label>
+                  <label>Maximum (optional)<input type="text" inputmode="decimal" bind:value={answerMaximum} disabled={rulesBusy} /></label>
+                </div>
+              {/if}
+              <label for="answer-basis">Grundlage der Antwort (optional, z. B. Datensatzdokumentation)</label>
+              <input id="answer-basis" type="text" bind:value={answerBasis} disabled={rulesBusy} />
+              <button onclick={saveAnswer} disabled={!answerReady || rulesBusy || busy}>Antwort als neue Revision speichern</button>
+              <button onclick={closeQuestions} disabled={rulesBusy}>Abbrechen</button>
+              <p class="note">Werte außerhalb der Grenzen bleiben unverändert und werden im Audit als Befund gemeldet; Werte, die nicht zum Datentyp passen, werden abgelehnt und mit ihrem Originalwert aufgeführt.</p>
+            </div>
           {/if}
           <label for="rules-confirmer">Bestätigende Person</label>
           <input id="rules-confirmer" type="text" bind:value={rulesConfirmer} disabled={rulesBusy || busy} autocomplete="name" />
@@ -782,5 +955,7 @@
   .source-row { border-top: 1px solid #cbd5e1; padding: .8rem 0; display: flex; align-items: end; gap: .7rem; flex-wrap: wrap; }
   .source-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: .3rem; overflow-wrap: anywhere; }
   .source-row label { min-width: 160px; }
+  .question { border-top: 1px solid #cbd5e1; margin-top: 1rem; padding-top: .5rem; }
+  fieldset { border: 1px solid #cbd5e1; border-radius: 6px; margin: 0 0 .75rem; padding: .75rem; }
   select { display: block; width: 100%; padding: .6rem; margin-top: .3rem; }
 </style>

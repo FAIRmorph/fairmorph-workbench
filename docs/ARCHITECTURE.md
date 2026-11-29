@@ -26,7 +26,7 @@ Local FAIRmorph project directory
 
 **Authority is separated:** The Workbench may create or update **editable** draft files and request Engine operations, but must not edit immutable registered source objects, approved revision payloads, registered rule files, completed RUNs or Engine SQLite decisions directly. Field definitions and steps are read from project files by the Engine—not injected via UI CLI arguments. The only value the Workbench passes is the name of the confirming person.
 
-The current interface uses a **bounded set of Engine commands**: `handshake`, `init-project`, `import-resource`, `register-rules`, `show-rules`, `confirm-rules`, `select-rules`, `run`, `verify-project`, `show-dataset-metadata`, `stage-dataset-metadata`, `approve-dataset-metadata`. The Rust bridge validates the command, project path and returned NDJSON; it is not an arbitrary shell-command executor.
+The current interface uses a **bounded set of Engine commands**: `handshake`, `init-project`, `import-resource`, `register-rules`, `show-rules`, `confirm-rules`, `inspect-field`, `revise-field`, `select-rules`, `run`, `verify-project`, `show-dataset-metadata`, `stage-dataset-metadata`, `approve-dataset-metadata`. The Rust bridge validates the command, project path and returned NDJSON; it is not an arbitrary shell-command executor.
 
 ## 2. Implemented project lifecycle
 
@@ -40,6 +40,8 @@ The current interface uses a **bounded set of Engine commands**: `handshake`, `i
 | Register rule file | Calls Engine with draft path | Validates and stores the rule file content-addressed; nothing is confirmed |
 | Show confirmation status | Calls Engine with returned SHA | Reports the rule set and every field revision with its confirmation |
 | Confirm as a whole | Calls Engine with SHA and the confirming person's name | Records confirmations of the rule set and every defined field; open (`unresolved`) fields stay unconfirmed |
+| Answer the questions about a field | Reads facts via `inspect-field`; writes the answers as one field definition to `configurations/drafts/field-answer.json` and calls `revise-field` | Reports cells, empty cells, zeros and samples without a suggestion; writes a new rule file revision with `parent_sha256`; the changed field is unconfirmed |
+| Confirm one field | Calls Engine with SHA, field key and the confirming person's name | Records the confirmation of that field revision |
 | Select rule file | Calls Engine with SHA | Pins the active rule file in `project.json` |
 | Run/verify | Calls Engine with project path | Stops with `approval_required` while the rule set or a used field is unconfirmed; otherwise executes the selected rule file, persists verified artifacts and the value audit; verifies project |
 | Save dataset title | `configurations/drafts/dataset-metadata.json` | Stages a **separate** immutable title revision when requested |
@@ -83,7 +85,7 @@ The Workbench does not implement scientific mapping of the `counts` resource mer
 | `pnpm check` | Svelte and TypeScript correctness | Real scientific user flow |
 | `pnpm test:frontend` | Protocol validation and frontend project-setup rules | Native dialogs work on all systems |
 | `pnpm test:rust` | Rust bridge safety, subprocess integration where configured | Desktop distribution is production-ready |
-| `node scripts/test-project-setup.mjs` | Real Engine CLI against synthetic originals: import hashes, deduplication, rule file registration and status, `approval_required` before confirmation, confirmation as a whole (open fields stay unconfirmed), selection, no implicit RUN | Completed graphical UI run or real research validity |
+| `node scripts/test-project-setup.mjs` | Real Engine CLI against synthetic originals: import hashes, deduplication, rule file registration and status, `approval_required` before confirmation, confirmation as a whole (open fields stay unconfirmed), field facts, an answer as a new revision with its parent, field confirmation, selection, no implicit RUN | Completed graphical UI run or real research validity |
 | Linux / Windows GitHub Actions | Platform-specific synthetic build/test checks | Native graphical workflows and publication approval |
 
 The integration test intentionally verifies `completed_runs: 0` **during setup**. That is an expected and desirable result, not a failed RUN. A user can subsequently execute an explicitly selected and confirmed rule file through the Workbench interface; that separate step requires a live desktop review.
@@ -92,7 +94,7 @@ For scientific input, [fairmorph-validations](https://github.com/FAIRmorph/fairm
 
 ## 6. Current limits and future UI scope
 
-The Workbench currently offers a bounded setup, confirmation of a prepared rule file as a whole, RUN execution, project verification and a dataset-title revision editor. There is **no** guided dialog about field meanings yet, no audit view, no mapping preview, no publication export interface and no AI runtime.
+The Workbench currently offers a bounded setup, confirmation of a prepared rule file as a whole, RUN execution, project verification and a dataset-title revision editor. The questions about a field are shown only for a field used by a step of a prepared rule file; there is **no** guided dialog for arbitrary fields yet, no audit view, no mapping preview, no publication export interface and no AI runtime.
 
 The guided dialog must write field answers through the Engine as new rule file revisions and use the Engine's confirmations. The UI must not introduce separate scientific approval systems, silently infer species/counting meanings, or claim publisher review.
 
