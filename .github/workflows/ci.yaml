@@ -46,8 +46,13 @@ jobs:
         with:
           packages: libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
           version: 1.0
-      - name: Install engine for integration tests
-        run: python -m pip install -e ./fairmorph-engine
+      - name: Install the pinned Engine and the tools from their hashed locks
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r ./fairmorph-engine/requirements/runtime.txt
+          python -m pip install --no-deps -e ./fairmorph-engine
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/tools.txt
+      - name: Check the tools lock against the pinned Engine
+        run: python scripts/lock_tools.py --check --engine ./fairmorph-engine
       - name: Configure Python for Rust integration test
         run: python -c "import os,sys;open(os.environ['GITHUB_ENV'],'a').write('FAIRMORPH_ENGINE_PYTHON='+sys.executable+'\n')"
       - name: Install frontend dependencies

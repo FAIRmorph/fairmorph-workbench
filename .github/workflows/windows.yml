@@ -24,11 +24,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install Engine for subprocess tests
+      - name: Install the pinned Engine from its hashed lock
         shell: pwsh
         run: |
           python -m venv fairmorph-engine/.venv
-          fairmorph-engine/.venv/Scripts/python.exe -m pip install -e ./fairmorph-engine
+          fairmorph-engine/.venv/Scripts/python.exe -m pip install --require-hashes --only-binary=:all: -r ./fairmorph-engine/requirements/runtime.txt
+          fairmorph-engine/.venv/Scripts/python.exe -m pip install --no-deps -e ./fairmorph-engine
           fairmorph-engine/.venv/Scripts/python.exe -m fairmorph_engine.cli handshake
       - name: Setup pnpm
         uses: pnpm/action-setup@v4

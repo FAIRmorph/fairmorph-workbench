@@ -1,0 +1,7 @@
+# Python tools the Workbench CI and release install next to the Engine:
+# PyInstaller bundles the Engine, pytest runs the Engine tests before bundling,
+# uv checks this lock. Locked with hashes in tools.txt by scripts/lock_tools.py.
+pyinstaller
+pyinstaller-hooks-contrib
+pytest
+uv==0.13.10

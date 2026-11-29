@@ -30,9 +30,12 @@ git checkout "$(cat ../fairmorph-workbench/ENGINE_REVISION)"
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -e .
+python -m pip install --require-hashes --only-binary=:all: -r requirements/runtime.txt
+python -m pip install --no-deps -e .
 python -m fairmorph_engine.cli handshake
 ```
+
+The Engine's dependencies come from its hashed lock `requirements/runtime.txt`, the same set CI tests and every release bundles. `--require-hashes` refuses any file whose checksum differs; `--only-binary=:all:` never builds a package from source.
 
 For platform details and troubleshooting see [Engine installation](https://github.com/FAIRmorph/fairmorph-engine/blob/main/INSTALL.md).
 
@@ -57,5 +60,15 @@ pnpm tauri dev
 In Windows PowerShell: `$env:FAIRMORPH_ENGINE_PYTHON = 'C:\path\fairmorph-engine\.venv\Scripts\python.exe'`.
 
 Run checks with `pnpm test:frontend`, `pnpm test:rust` and—when the compatible Engine is configured—`node scripts/test-project-setup.mjs`, `node scripts/test-run-export.mjs` and `node scripts/test-example.mjs`. The tests do not replace a complete graphical or scientific end-to-end acceptance.
+
+## Build and test tools
+
+CI and the release install PyInstaller, its hooks, pytest and uv from [`requirements/tools.txt`](https://github.com/FAIRmorph/fairmorph-workbench/blob/main/requirements/tools.txt), a hashed lock resolved against the pinned Engine's `requirements/runtime.txt`, so a package both need has the Engine's version. Install it into the Engine environment after the Engine:
+
+```bash
+python -m pip install --require-hashes --only-binary=:all: -r requirements/tools.txt
+```
+
+After changing [`requirements/tools.in`](https://github.com/FAIRmorph/fairmorph-workbench/blob/main/requirements/tools.in) or `ENGINE_REVISION`, run `python scripts/lock_tools.py` with the Engine checked out at the pinned commit next to the Workbench (`--engine <path>` otherwise); `--upgrade` moves every tool to its latest release, `--check` only compares. CI fails if the lock is out of date.
 
 Continue with the [step-by-step Workbench user guide](docs/USER-GUIDE.md) for the bundled CS-PHOC example and its expected figures. The Workbench does not provide a code-signed installer, a Data Package export or the guided dialog for every field.
