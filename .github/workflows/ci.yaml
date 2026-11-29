@@ -16,11 +16,15 @@ jobs:
     steps:
       - name: Checkout workbench
         uses: actions/checkout@v4
-      - name: Checkout engine for PoC integration
+      - name: Read pinned Engine revision
+        id: engine-pin
+        shell: bash
+        run: echo "sha=$(tr -d '[:space:]' < ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
+      - name: Checkout pinned Engine
         uses: actions/checkout@v4
         with:
           repository: FAIRmorph/fairmorph-engine
-          ref: main
+          ref: ${{ steps.engine-pin.outputs.sha }}
           path: fairmorph-engine
       - uses: actions/setup-python@v5
         with:
