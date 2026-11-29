@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, PipelineTemplate, SavedPipelineDraft, RegisteredPipeline, SelectedPipeline, ProjectVerification, ExistingProjectResources, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
+import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, engineErrorCode, ProjectVerification, ExistingProjectResources, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
 
-describe('Engine v0.13 RUN/2 boundary', () => {
+describe('Engine RUN/2 boundary', () => {
   it('accepts Engine handshake and run support', () => {
     expect(HandshakeResult.parse({
       protocol_version: 'fairmorph.poc.ndjson/1',
       run_schema_version: 'fairmorph.poc.run/2',
       engine_version: '0.1.0',
-      commands: ['run-pipeline']
-    }).commands).toContain('run-pipeline');
+      commands: ['run']
+    }).commands).toContain('run');
   });
 
   it('rejects an incompatible run contract', () => {
@@ -16,20 +16,23 @@ describe('Engine v0.13 RUN/2 boundary', () => {
       protocol_version: 'fairmorph.poc.ndjson/1',
       run_schema_version: 'fairmorph.poc.run/1',
       engine_version: '0.1.0',
-      commands: ['run-pipeline']
+      commands: ['run']
     })).toThrow();
   });
 
   it('parses valid RUN output summaries', () => {
     const result = RunResult.parse({run_id: '20261110T120000Z-123456abcdef',
-      outputs: [{name: 'samplingevent', rows: 2, columns: ['entity_id', 'event_type']}]});
+      outputs: [{name: 'selected_events', rows: 2, columns: ['id', 'date']}],
+      counts: {changed: 0, rejected: 1, finding: 0}});
     expect(result.outputs[0].rows).toBe(2);
+    expect(result.counts.rejected).toBe(1);
   });
 
   it('rejects missing RUN result fields and invalid counts', () => {
     expect(() => RunResult.parse({run_id: 'foo'})).toThrow();
     expect(() => RunResult.parse({run_id: 'foo',
-      outputs: [{name: 'events', rows: -1, columns: []}]})).toThrow();
+      outputs: [{name: 'events', rows: -1, columns: []}], counts: {changed: 0, rejected: 0, finding: 0}})).toThrow();
+    expect(() => RunResult.parse({run_id: 'foo', outputs: []})).toThrow();
   });
 
   it('parses NDJSON progress', () => {
@@ -47,7 +50,7 @@ describe('Engine v0.13 RUN/2 boundary', () => {
 
   it('rejects malformed output and accepts an Engine error envelope', () => {
     expect(() => parseEngineEvent('{invalid')).toThrow();
-    expect(parseEngineEvent({event: 'result', status: 'error', message: 'Unapproved pipeline'}))
+    expect(parseEngineEvent({event: 'result', status: 'error', message: 'Approval required: rule set'}))
       .toMatchObject({status: 'error'});
   });
 });
@@ -92,32 +95,55 @@ describe('Project setup Engine result contracts', () => {
   });
 });
 
-describe('technical pipeline setup protocol', () => {
+describe('rule file setup protocol', () => {
   const sha = 'b'.repeat(64);
   const project_id = '12345678-1234-4234-8234-123456789abc';
 
-  it('accepts explicit technical input slots, pipeline outputs and step count', () => {
-    expect(PipelineTemplate.parse({
+  it('accepts explicit input slots, outputs, step and field counts', () => {
+    expect(RulesTemplate.parse({
       path: '/tmp/template.json',
       inputs: [{name: 'survey', format: 'csv'}, {name: 'counts', format: 'parquet'}],
-      outputs: ['normalized'], steps: 2
+      outputs: ['normalized'], steps: 2, fields: 0
     }).inputs).toHaveLength(2);
   });
   it('rejects missing inputs, malformed formats and unpopulated templates', () => {
     const template = {
       path: '/tmp/template.json',
-      inputs: [{name: 'events', format: 'csv'}], outputs: ['out'], steps: 1
+      inputs: [{name: 'events', format: 'csv'}], outputs: ['out'], steps: 1, fields: 1
     };
-    expect(PipelineTemplate.safeParse({...template, inputs: []}).success).toBe(false);
-    expect(PipelineTemplate.safeParse({...template, inputs: [{name: 'events', format: 'json'}]}).success).toBe(false);
-    expect(PipelineTemplate.safeParse({...template, steps: 0}).success).toBe(false);
+    expect(RulesTemplate.safeParse({...template, inputs: []}).success).toBe(false);
+    expect(RulesTemplate.safeParse({...template, inputs: [{name: 'events', format: 'json'}]}).success).toBe(false);
+    expect(RulesTemplate.safeParse({...template, steps: 0}).success).toBe(false);
+    expect(RulesTemplate.safeParse({...template, fields: -1}).success).toBe(false);
   });
   it('requires real Engine registration and selection identities', () => {
-    expect(SavedPipelineDraft.parse({path: '/tmp/project/configurations/drafts/pipeline-technical.json', inputs: 2}).inputs).toBe(2);
-    expect(RegisteredPipeline.parse({pipeline_sha256: sha}).pipeline_sha256).toBe(sha);
-    expect(SelectedPipeline.parse({project_id, active_pipeline_sha256: sha}).active_pipeline_sha256).toBe(sha);
-    expect(RegisteredPipeline.safeParse({pipeline_sha256: '123'}).success).toBe(false);
-    expect(SelectedPipeline.safeParse({project_id, active_pipeline_sha256: 'not-a-sha'}).success).toBe(false);
+    expect(SavedRulesDraft.parse({path: '/tmp/project/configurations/drafts/rules.json', inputs: 2}).inputs).toBe(2);
+    expect(RegisteredRules.parse({rules_sha256: sha}).rules_sha256).toBe(sha);
+    expect(SelectedRules.parse({project_id, active_rules_sha256: sha}).active_rules_sha256).toBe(sha);
+    expect(RegisteredRules.safeParse({rules_sha256: '123'}).success).toBe(false);
+    expect(SelectedRules.safeParse({project_id, active_rules_sha256: 'not-a-sha'}).success).toBe(false);
+  });
+  it('reads the confirmation status of the rule set and every field', () => {
+    const confirmation = {confirmation_id: 'c1', confirmed_by: 'A. Researcher', confirmed_at: '2026-11-29T10:00:00+00:00'};
+    const status = RulesStatus.parse({
+      rules: {schema_version: 'fairmorph.rules/1', steps: []},
+      approval: {
+        rules_sha256: sha,
+        rule_set: {revision: 'c'.repeat(64), confirmation},
+        fields: [
+          {key: 'counts/pup_count', revision: 'd'.repeat(64), status: 'defined', used_by: ['omit'], confirmation: null},
+          {key: 'counts/note', revision: 'e'.repeat(64), status: 'unresolved', used_by: [], confirmation: null}
+        ]
+      }
+    });
+    expect(status.approval.rule_set.confirmation?.confirmed_by).toBe('A. Researcher');
+    expect(status.approval.fields.map(f => f.status)).toEqual(['defined', 'unresolved']);
+    expect(RulesStatus.safeParse({...status, rules: {schema_version: 'fairmorph.pipeline/1'}}).success).toBe(false);
+  });
+  it('recognises the approval_required error code from the bridge', () => {
+    expect(engineErrorCode('approval_required: Approval required: rule set')).toBe('approval_required');
+    expect(engineErrorCode('Error: approval_required: Approval required: counts/pup_count')).toBe('approval_required');
+    expect(engineErrorCode('Rule file checksum mismatch')).toBeNull();
   });
 });
 

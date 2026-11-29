@@ -7,7 +7,7 @@ export type SourceFile = {
   checksum: string;
   resourceId: string;
 };
-export type PipelineInput = { name: string; format: 'csv' | 'parquet' };
+export type ResourceInput = { name: string; format: 'csv' | 'parquet' };
 
 export function sourceFileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
@@ -25,8 +25,8 @@ export function importsReady(files: SourceFile[]): boolean {
   return pending.length > 0 && pending.every(file => file.role === 'events' || file.role === 'counts');
 }
 
-export function pipelineBindingsComplete(
-  inputs: PipelineInput[] | undefined,
+export function resourceBindingsComplete(
+  inputs: ResourceInput[] | undefined,
   files: Pick<SourceFile, 'resourceId' | 'imported'>[],
   bindings: Record<string, string>,
   formats: Record<string, 'csv' | 'parquet'>
@@ -42,9 +42,9 @@ export function pipelineBindingsComplete(
 export function runButtonReady(
   currentProject: string,
   setupProject: string,
-  selectedPipelineSha: string
+  selectedRulesSha: string
 ): boolean {
   return !!setupProject
     && currentProject.trim() === setupProject
-    && /^[0-9a-f]{64}$/.test(selectedPipelineSha);
+    && /^[0-9a-f]{64}$/.test(selectedRulesSha);
 }

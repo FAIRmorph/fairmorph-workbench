@@ -2,7 +2,7 @@
 
 This guide is for people who want to **operate the currently implemented desktop proof of concept** without knowing its development history. Workbench controls a separately installed local FAIRmorph Engine. Scientific interpretation and data publication are **not** automated by the UI.
 
-**Coverage:** Create/open a project, import two sample CSVs, register/select an existing technical pipeline template, run it explicitly, inspect results, verify the project, and optionally edit a dataset title through a separate confirmation.
+**Coverage:** Create/open a project, import two sample CSVs, register, confirm and select a prepared rule file, run it explicitly, inspect results, verify the project, and optionally edit a dataset title through a separate confirmation.
 
 ## 1. Install and start
 
@@ -82,21 +82,30 @@ In **New Project / Setup** (currently `Neues Projekt · Einrichtung`):
 
 For an already created FAIRmorph project, select its existing folder under **Project** (`Projekt`) or provide the path, then use **Load Project Resources** (`Projektressourcen laden`) when necessary. Existing projects must contain a valid `project.json`; selecting a source directory is not the same as selecting a FAIRmorph project.
 
-## 3. Configure a technical pipeline
+## 3. Configure and confirm a rule file
 
-The current Workbench does **not** create a scientific mapping. Instead, prepare an existing `fairmorph.pipeline/1` technical JSON **template**. The Workbench only binds input roles and formats; it preserves the template's declared operators.
+A rule file (`fairmorph.rules/1`) holds the field definitions and the declarative steps a RUN depends on. The current Workbench does **not** write field definitions; it uses a prepared rule file **template**, binds its resources to imported files and lets you confirm it. It preserves the template's field definitions and steps.
 
-Save the following as `select-events-template.json` **outside** the FAIRmorph project (it is a template to pick in a file dialog). This example describes a simple two-column selection:
+Save the following as `select-events-rules.json` **outside** the FAIRmorph project (it is a template to pick in a file dialog). It defines the `date` field of the events file and keeps two columns:
 
 ```json
 {
-  "schema_version": "fairmorph.pipeline/1",
+  "schema_version": "fairmorph.rules/1",
   "resources": {
     "events": {
       "resource_id": "REPLACE_WHEN_SELECTED_IN_UI",
       "format": "csv"
     }
   },
+  "fields": [
+    {
+      "resource": "events",
+      "name": "date",
+      "type": "date",
+      "description": "Date of the survey event.",
+      "fairmorph": { "status": "defined" }
+    }
+  ],
   "steps": [
     {
       "id": "select_events",
@@ -105,28 +114,31 @@ Save the following as `select-events-template.json` **outside** the FAIRmorph pr
       "output": "selected_events",
       "parameters": {
         "columns": ["id", "date"]
-      }
+      },
+      "purpose": "Keep the event identifier and date.",
+      "uses": ["events/date"]
     }
   ],
   "outputs": ["selected_events"]
 }
 ```
 
-In **Configure Technical Pipeline** (`Technische Pipeline konfigurieren`):
+In **Configure Rule File** (`Regeldatei konfigurieren`):
 
-1. Click **Choose Pipeline Template (JSON)** (`Pipeline-Vorlage auswählen (JSON)`) and select the file.
+1. Click **Choose Rule File Template (JSON)** (`Regeldatei-Vorlage auswählen (JSON)`) and select the file.
 2. For the declared input `events`, explicitly choose the imported `events.csv` resource and set format to `csv`.
-3. Click **1. Save Configuration** (`1. Konfiguration speichern`). This writes only the editable project draft `configurations/drafts/pipeline-technical.json`.
-4. Click **2. Register Pipeline** (`2. Pipeline registrieren`). The Engine validates the declaration and returns a 64-character `pipeline_sha256`. It stores a content-addressed registered configuration.
-5. Click **3. Select Pipeline** (`3. Pipeline auswählen`). The Engine marks the registered pipeline as active for the project.
+3. Click **1. Save Draft** (`1. Entwurf speichern`). This writes only the editable project draft `configurations/drafts/rules.json`.
+4. Click **2. Register Rule File** (`2. Regeldatei registrieren`). The Engine validates the rule file, stores it content-addressed and returns a 64-character `rules_sha256`. **Nothing is confirmed yet.** The **Confirmation Status** (`Bestätigungsstatus`) shows the rule set and the field `events/date` as unconfirmed.
+5. Enter your name under **Confirming Person** (`Bestätigende Person`) and click **3. Confirm Rule File as a Whole** (`3. Regeldatei als Ganzes bestätigen`). The Engine records a confirmation with your name and the time for the rule set and every defined field; fields marked `unresolved` cannot be confirmed and stay open.
+6. Click **4. Select Rule File** (`4. Regeldatei auswählen`). The Engine marks the registered rule file as active for the project.
 
-**Expected result:** A registered and selected pipeline SHA-256 is visible; the original template steps are unchanged and the Engine owns the registered configuration. **No RUN has started simply because a pipeline was registered or selected.**
+**Expected result:** A registered, confirmed and selected rule file SHA-256 is visible; the template's fields and steps are unchanged and the Engine owns the registered rule file. **No RUN has started simply because a rule file was registered, confirmed or selected.**
 
-The Workbench supports only **technical** templates here. A template containing scientific `entities` or `profile_bindings` cannot be treated as a shortcut to approved entity projections.
+If you select the rule file without confirming it, the RUN is refused: the Engine reports *approval required* and names the unconfirmed rule set or fields, and the Workbench refreshes the confirmation status.
 
 ## 4. Execute and verify a RUN
 
-In **Execute RUN/2** (`RUN/2 ausführen`), click **Start Technical RUN** (`Technischen RUN starten`) **after** pipeline selection. The Workbench passes only the project path to the Engine's `run-pipeline`; the Engine uses the project's previously registered and selected configuration.
+In **Execute RUN/2** (`RUN/2 ausführen`), click **Start RUN** (`RUN starten`) **after** confirming and selecting the rule file. The Workbench passes only the project path to the Engine's `run`; the Engine uses the project's selected rule file and checks its confirmations.
 
 **Expected output for the two-record example:**
 
@@ -134,7 +146,7 @@ In **Execute RUN/2** (`RUN/2 ausführen`), click **Start Technical RUN** (`Techn
 | --- | ---: | --- |
 | `selected_events` | **2** | `id`, `date` |
 
-The UI should show the generated `run_id` and available table summary/column information. Do **not** expect a fixed RUN ID; it is generated at execution time. On disk the Engine stores its completed, checksummed RUN under `runs/<run-id>/`, with a manifest, input/configuration snapshots, output Parquet and audit evidence.
+The UI should show the generated `run_id`, the table summary and the audit counts (here 0 changed, 0 rejected, 0 findings: both dates are valid). Do **not** expect a fixed RUN ID; it is generated at execution time. On disk the Engine stores its completed, checksummed RUN under `runs/<run-id>/`, with a manifest, input/configuration snapshots, output Parquet and audit evidence.
 
 Click **Verify Project Integrity** (`Projektintegrität prüfen`): the Engine's `verify-project` should report a **verified** project. This confirms specified technical integrity checks only. It is **not** a declaration that the source's biological meaning was confirmed.
 
@@ -158,11 +170,11 @@ The Engine retains the authoritative immutable revisions and SQLite review recor
 | --- | --- | --- |
 | Connect | Engine handshake/version information | Data or publication validation |
 | Import | Resource IDs, original file checksums | Semantic field definitions |
-| Register and select technical pipeline | 64-character registered SHA-256 | Successful execution or scientific approval |
+| Register, confirm and select rule file | 64-character registered SHA-256; confirmation status with your name | Successful execution or scientific correctness of the definitions |
 | Execute RUN | Generated RUN ID; `selected_events` with two rows | Population estimates or domain Entity records |
 | Verify | Engine reports `verified` | Research-author endorsement |
 | Stage dataset title | New immutable revision SHA | An approved title |
-| Confirm dataset title | Explicit approval and current revision | Approved SourceFieldDefinitions, mappings, EML |
+| Confirm dataset title | Explicit approval and current revision | Confirmed field definitions, mappings, EML |
 
 ## 7. Run the checks independently
 
@@ -181,7 +193,7 @@ With the compatible Engine installed and its interpreter selected:
 node scripts/test-project-setup.mjs
 ```
 
-The Node integration test creates temporary synthetic CSVs, invokes the actual Engine CLI, tests SHA-256 and source immutability, registers and selects a technical pipeline, and verifies that project setup **does not execute a RUN**. It is **not** a test of the full visual Tauri application or manual native dialogs. CI separately runs Linux frontend/Rust checks, Windows checks, and the pinned Engine setup integration where configured.
+The Node integration test creates temporary synthetic CSVs, invokes the actual Engine CLI, tests SHA-256 and source immutability, registers a rule file, checks that an unconfirmed rule file is refused with `approval_required`, confirms it as a whole (open fields stay open), selects it, and verifies that project setup **does not execute a RUN**. It is **not** a test of the full visual Tauri application or manual native dialogs. CI separately runs Linux frontend/Rust checks, Windows checks, and the pinned Engine setup integration where configured.
 
 For genuine scientific input and full recorded-data checks, see [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). That test exercises the Engine and dataset-specific validation scripts—not the Workbench UI.
 
@@ -190,12 +202,13 @@ For genuine scientific input and full recorded-data checks, see [FAIRmorph valid
 - **Engine connection fails:** Ensure a compatible Engine is installed into the interpreter identified by `FAIRMORPH_ENGINE_PYTHON` or the expected sibling virtual environment. Start from the Workbench directory.
 - **Create Project disabled:** Provide nonempty name, parent directory and a valid, new folder name. A project folder must not already exist.
 - **Import disabled:** Assign a supported explicit role to every selected pending file.
-- **Cannot configure a pipeline:** Select/open a valid project, load imported resources, and pick a valid **technical** template with every declared input bound.
-- **RUN disabled:** Register and **select** the technical pipeline in the currently opened project; registration alone does not launch or authorize a RUN.
+- **Cannot configure a rule file:** Select/open a valid project, load imported resources, and pick a valid `fairmorph.rules/1` template (every step with `purpose` and `uses`) with every declared input bound.
+- **RUN disabled:** Register and **select** the rule file in the currently opened project; registration alone does not launch or authorize a RUN.
+- **Approval required:** Confirm the rule file as a whole with your name. A field marked `unresolved` cannot be confirmed; if a step uses it, the rule file needs a new revision with a complete definition.
 - **Title approval unavailable:** Load title state, save a draft, stage its actual revision, and provide a responsible user identity. An unconfirmed draft remains unapproved.
 - **Project verification fails:** Check the Engine's error result; do not rewrite imported source objects or completed RUN files.
 - **Release executable missing:** Development mode requires a Python interpreter; a production build expects a separately bundled Engine executable. See [architecture](ARCHITECTURE.md).
 
 **Current UI localization:** Some user-facing UI text is still in German. This guide uses English names with the actual German labels in parentheses for navigability. This documentation update does not translate the application interface.
 
-**Scope reminder:** The current Workbench does not support full SourceFieldDefinition/mapping interviews, complete scientific publication workflows, or automatic AI interpretations. The [Engine](https://github.com/FAIRmorph/fairmorph-engine) owns such technical and review contracts; future UI support must invoke them without inventing a separate approval system.
+**Scope reminder:** The current Workbench does not yet ask the guided questions about field meanings, complete scientific publication workflows, or automatic AI interpretations. The [Engine](https://github.com/FAIRmorph/fairmorph-engine) owns rule files and confirmations; future UI support must invoke them without inventing a separate approval system.

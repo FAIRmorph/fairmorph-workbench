@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canInitializeProject, importsReady, pipelineBindingsComplete,
+  canInitializeProject, importsReady, resourceBindingsComplete,
   runButtonReady, sourceFileName, type SourceFile
 } from './project-setup';
 
@@ -41,7 +41,7 @@ describe('Svelte project setup readiness', () => {
     expect(importsReady([importedEvents, { ...remaining, role: '' }])).toBe(false);
   });
 
-  it('requires every pipeline slot to match an actually imported resource', () => {
+  it('requires every rule file resource slot to match an actually imported resource', () => {
     const inputs = [
       { name: 'observations', format: 'csv' as const },
       { name: 'visits', format: 'csv' as const }
@@ -51,17 +51,17 @@ describe('Svelte project setup readiness', () => {
       observations: importedCounts.resourceId,
       visits: importedEvents.resourceId
     };
-    expect(pipelineBindingsComplete(inputs, [importedEvents, importedCounts], selected, formats)).toBe(true);
-    expect(pipelineBindingsComplete(inputs, [importedEvents], selected, formats)).toBe(false);
-    expect(pipelineBindingsComplete(inputs, [importedEvents, importedCounts],
+    expect(resourceBindingsComplete(inputs, [importedEvents, importedCounts], selected, formats)).toBe(true);
+    expect(resourceBindingsComplete(inputs, [importedEvents], selected, formats)).toBe(false);
+    expect(resourceBindingsComplete(inputs, [importedEvents, importedCounts],
       { observations: selected.observations, visits: '' }, formats)).toBe(false);
-    expect(pipelineBindingsComplete(inputs, [importedEvents, importedCounts],
+    expect(resourceBindingsComplete(inputs, [importedEvents, importedCounts],
       selected, { observations: 'csv' })).toBe(false);
-    expect(pipelineBindingsComplete([], [importedEvents], selected, formats)).toBe(false);
-    expect(pipelineBindingsComplete(undefined, [importedEvents], selected, formats)).toBe(false);
+    expect(resourceBindingsComplete([], [importedEvents], selected, formats)).toBe(false);
+    expect(resourceBindingsComplete(undefined, [importedEvents], selected, formats)).toBe(false);
   });
 
-  it('keeps RUN disabled until the current project has an explicitly selected pipeline', () => {
+  it('keeps RUN disabled until the current project has an explicitly selected rule file', () => {
     const project = '/tmp/study.fairmorph';
     const sha = 'a'.repeat(64);
     expect(runButtonReady(project, project, '')).toBe(false);
