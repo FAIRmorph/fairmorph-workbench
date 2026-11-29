@@ -959,6 +959,7 @@ dependencies = [
 name = "fairmorph-workbench"
 version = "0.1.4"
 dependencies = [
+ "dunce",
  "serde",
  "serde_json",
  "tauri",
