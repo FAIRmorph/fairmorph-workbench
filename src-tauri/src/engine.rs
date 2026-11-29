@@ -29,13 +29,34 @@ fn resolve_python_bin() -> Result<PathBuf, String> {
         "../../fairmorph-engine/.venv/bin/python",
         "../fairmorph-engine/.venv/bin/python",
     ];
+    let base = std::env::current_dir().map_err(|e| e.to_string())?;
     for candidate in candidates {
-        let path = PathBuf::from(candidate);
+        // A venv interpreter is a symlink; resolve `..` without following it, so that
+        // Python sees the venv path it expects (no sys.prefix warning, venv kept).
+        let path = lexically_normalized(&base.join(candidate));
         if path.is_file() {
             return Ok(path);
         }
     }
     Err("Engine Python not found; set FAIRMORPH_ENGINE_PYTHON".into())
+}
+
+/// Remove `.` and `..` components without touching the file system.
+fn lexically_normalized(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !normalized.pop() {
+                    normalized.push("..");
+                }
+            }
+            other => normalized.push(other.as_os_str()),
+        }
+    }
+    normalized
 }
 
 fn validate_project(project: &str) -> Result<PathBuf, String> {
@@ -1267,6 +1288,15 @@ mod tests {
         let mut silent = answer("integer", None, None);
         silent.empty_as_zero = true;
         assert!(field_definition(&silent).is_err());
+    }
+
+    #[test]
+    fn development_engine_path_is_normalized_without_resolving_symlinks() {
+        use super::lexically_normalized;
+        use std::path::{Path, PathBuf};
+        assert_eq!(lexically_normalized(Path::new("/a/b/src-tauri/../../engine/.venv/bin/python")),
+                   PathBuf::from("/a/engine/.venv/bin/python"));
+        assert_eq!(lexically_normalized(Path::new("/a/./b/../c")), PathBuf::from("/a/c"));
     }
 
     #[test]

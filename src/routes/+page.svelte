@@ -391,7 +391,11 @@
         confirmedBy: rulesConfirmer.trim(),
         fields: null
       }));
-      rulesMessage = 'Regelsatz und alle definierten Felder ausdrücklich bestätigt.';
+      const open = rulesApproval.fields.filter(field => field.status === 'unresolved').map(field => field.key);
+      rulesMessage = 'Regelsatz und alle definierten Felder ausdrücklich bestätigt.' + (open.length
+        ? ' Noch offen und daher nicht bestätigt: ' + open.join(', ')
+          + ' – bitte „Fragen beantworten“ und das Feld danach einzeln bestätigen.'
+        : '');
     } catch (e) {
       rulesError = String(e);
     } finally {
