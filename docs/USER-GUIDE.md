@@ -51,7 +51,7 @@ The Workbench checks the Engine when it starts. The header shows the open projec
 
 ## 2. The steps
 
-On the start page, enter **Your name** once; it is required before you open or create a project. It is recorded with every confirmation you give in this session and stays on your computer. Then open an existing project or create a new one. With a project open, the left side lists the steps of the path; each step is labelled *Real* (runs for real), *Prepared* (prepared once for the example, reviewed and approved by you) or *Partial*, and a placeholder is labelled *Planned*. A step stays unavailable until what it needs exists. **Continue** at the end of each step leads to the next one. **Open or create another project** returns to the start page.
+On the start page, enter **Your name** once; it is required before you open or create a project. It is recorded with every confirmation you give in this session and stays on your computer. Then open an existing project or create a new one. With a project open, the left side lists the steps of the path; each step is labelled *Demonstrated* (works in this proof of concept with real processing; not the final interface), *Prepared* (prepared once for the example, reviewed and approved by you) or *Partial*, and a placeholder is labelled *Planned*. A step stays unavailable until what it needs exists. **Continue** at the end of each step leads to the next one. **Open or create another project** returns to the start page.
 
 | Step | What you do |
 | --- | --- |

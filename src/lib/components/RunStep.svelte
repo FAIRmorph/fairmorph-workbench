@@ -13,7 +13,7 @@
 
 {#if wb.approval}
   <section aria-labelledby="run-title">
-    <h2 id="run-title">{t.run.heading} <Badge label="real" /></h2>
+    <h2 id="run-title">{t.run.heading} <Badge label="demonstrated" /></h2>
     <p class="note">{t.run.text}</p>
     <h3>{t.run.uses}</h3>
     <ul>

@@ -16,7 +16,7 @@
 </script>
 
 <section aria-labelledby="questions-title">
-  <h2 id="questions-title">{t.questions.heading} <Badge label="real" /></h2>
+  <h2 id="questions-title">{t.questions.heading} <Badge label="demonstrated" /></h2>
   <p class="note">{t.questions.text}</p>
   {#if !fields.length}
     <p>{t.questions.none}</p>

@@ -26,11 +26,11 @@ export const en = {
     none: '–'
   },
   labels: {
-    real: 'Real',
+    demonstrated: 'Demonstrated',
     prepared: 'Prepared',
     planned: 'Planned',
     partial: 'Partial',
-    realHint: 'Runs for real in this demonstrator.',
+    demonstratedHint: 'Works in this proof of concept with real processing; not the final interface.',
     preparedHint: 'Prepared once for the example; you review and approve it.',
     plannedHint: 'Placeholder for the funded development.',
     partialHint: 'Works, but covers only part of the planned scope.'

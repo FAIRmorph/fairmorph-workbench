@@ -15,7 +15,7 @@
 </script>
 
 <section aria-labelledby="compare-title">
-  <h2 id="compare-title">{t.compare.heading} <Badge label="real" /></h2>
+  <h2 id="compare-title">{t.compare.heading} <Badge label="demonstrated" /></h2>
   <p class="note">{t.compare.text}</p>
   {#each wb.questions as key (key)}
     <button onclick={() => change(key)} disabled={!!wb.busy}>{t.compare.change(key)}</button>

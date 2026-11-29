@@ -46,14 +46,14 @@
 
 <div class="cards">
   <section aria-labelledby="open-title">
-    <h3 id="open-title">{t.start.openHeading} <Badge label="real" /></h3>
+    <h3 id="open-title">{t.start.openHeading} <Badge label="demonstrated" /></h3>
     <p class="note">{t.start.openText}</p>
     <button class="primary" onclick={() => wb.chooseProjectFolder()} disabled={!named || !!wb.busy}>{t.start.openButton}</button>
     {#if !named}<p class="note">{t.start.nameFirst}</p>{/if}
   </section>
 
   <section aria-labelledby="new-title">
-    <h3 id="new-title">{t.start.newHeading} <Badge label="real" /></h3>
+    <h3 id="new-title">{t.start.newHeading} <Badge label="demonstrated" /></h3>
     <p class="note">{t.start.newText}</p>
     <label for="new-name">{t.start.name}<Required /></label>
     <input id="new-name" type="text" required bind:value={name} disabled={!!wb.busy} />

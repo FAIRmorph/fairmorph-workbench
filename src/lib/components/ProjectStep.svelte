@@ -13,7 +13,7 @@
 
 {#if wb.project}
   <section aria-labelledby="project-title">
-    <h2 id="project-title">{wb.project.name} <Badge label="real" /></h2>
+    <h2 id="project-title">{wb.project.name} <Badge label="demonstrated" /></h2>
     <p class="note">{t.project.text}</p>
     <p><span class="label">{t.project.folder}</span> <code>{wb.project.project_path}</code></p>
 

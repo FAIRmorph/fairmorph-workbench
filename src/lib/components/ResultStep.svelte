@@ -13,7 +13,7 @@
 </script>
 
 <section aria-labelledby="result-title">
-  <h2 id="result-title">{t.result.heading} <Badge label="real" /></h2>
+  <h2 id="result-title">{t.result.heading} <Badge label="demonstrated" /></h2>
   {#if run}
     <div class="run-header">
       <h3>{t.result.run(when(run.started_at))}</h3>

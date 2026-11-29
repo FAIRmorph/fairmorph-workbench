@@ -7,12 +7,12 @@ import { changedAnswers, type ListedRun } from './run-report';
 export const STEPS = ['project', 'questions', 'decisions', 'run', 'result', 'export', 'compare'] as const;
 export type StepId = typeof STEPS[number];
 export type StepState = 'locked' | 'todo' | 'done';
-export type StepLabel = 'real' | 'prepared' | 'partial';
+export type StepLabel = 'demonstrated' | 'prepared' | 'partial';
 
 /** Spec 1.4 labels: steps 2–3, 4, 5, 6, 7 (view), 7 (export), 8. */
 export const STEP_LABELS: Record<StepId, StepLabel> = {
-  project: 'real', questions: 'real', decisions: 'prepared', run: 'real',
-  result: 'real', export: 'partial', compare: 'real'
+  project: 'demonstrated', questions: 'demonstrated', decisions: 'prepared', run: 'demonstrated',
+  result: 'demonstrated', export: 'partial', compare: 'demonstrated'
 };
 
 export interface WorkflowSnapshot {
