@@ -10,6 +10,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  metadata:
+    name: Software metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FAIRmorph/.github/actions/software-metadata@main
+
   checks:
     name: PR checks (Linux)
     runs-on: ubuntu-22.04
