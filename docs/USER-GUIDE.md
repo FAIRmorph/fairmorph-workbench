@@ -6,46 +6,9 @@ This guide is for people who want to **operate the currently implemented desktop
 
 ## 1. Install and start
 
-You need:
+To try the app, install a package from the [v0.1.4 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.4) as described in [installation](../INSTALL.md#install-a-pre-release-package); the Engine and the example are bundled.
 
-- **Node.js 22+** and **pnpm** (the Workbench's package manager).
-- **Rust/Cargo** stable and [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system.
-- **Python 3.11+** with a compatible local checkout of [FAIRmorph Engine](https://github.com/FAIRmorph/fairmorph-engine).
-- A desktop environment with native Tauri dialogs and a writable directory for projects.
-
-Install the Engine **in a separate directory**, for example as a sibling of Workbench:
-
-```bash
-git clone https://github.com/FAIRmorph/fairmorph-engine.git
-cd fairmorph-engine
-python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -e .
-python -m fairmorph_engine.cli handshake
-```
-
-Open a **separate sibling checkout** of Workbench and run its development server:
-
-```bash
-cd ..
-git clone https://github.com/FAIRmorph/fairmorph-workbench.git
-cd fairmorph-workbench
-pnpm install --frozen-lockfile
-pnpm check
-pnpm tauri dev
-```
-
-**Important:** Execute the Workbench commands from the Workbench checkout, **not** from the Engine checkout. If the two folders are not siblings, set `FAIRMORPH_ENGINE_PYTHON` to the **absolute path of the Engine virtual environment's Python executable** before starting Tauri, for example:
-
-```bash
-export FAIRMORPH_ENGINE_PYTHON=/absolute/path/fairmorph-engine/.venv/bin/python
-pnpm tauri dev
-```
-
-On Windows PowerShell use `$env:FAIRMORPH_ENGINE_PYTHON = 'C:\path\fairmorph-engine\.venv\Scripts\python.exe'`.
-
-The **development** launcher resolves a sibling Engine interpreter or `FAIRMORPH_ENGINE_PYTHON`. A **release build** looks for an Engine executable bundled in the Tauri `engine/` resources; completing a development run does **not** imply a distributable installer has been validated.
+To run it from source, follow the [developer setup](../INSTALL.md#developer-setup-prerequisites): Node.js 22+, pnpm, Rust/Cargo, the Tauri 2 prerequisites and Python 3.11+ with the Engine at the commit named in `ENGINE_REVISION`, then `pnpm tauri dev` in the Workbench checkout. The **development** launcher resolves a sibling Engine interpreter (`../fairmorph-engine/.venv`) or `FAIRMORPH_ENGINE_PYTHON`. A **release build** looks for an Engine executable bundled in the Tauri `engine/` resources; completing a development run does **not** imply a distributable installer has been validated.
 
 The Workbench checks the Engine when it starts. The header shows the open project, the name you confirm with and the Engine version, or a message if the Engine cannot be started. A successful check confirms that the local Engine process can be launched; it does not confirm the scientific validity of any dataset.
 

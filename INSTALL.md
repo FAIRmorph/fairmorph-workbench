@@ -18,7 +18,10 @@ Download the package for your system from the [releases page](https://github.com
 
 ## Install the Engine first
 
+Clone both repositories next to each other, then set up the Engine:
+
 ```bash
+git clone https://github.com/FAIRmorph/fairmorph-workbench.git
 git clone https://github.com/FAIRmorph/fairmorph-engine.git
 cd fairmorph-engine
 # Check out the Engine commit this Workbench is tested and released with:
@@ -35,12 +38,10 @@ For platform details and troubleshooting see [Engine installation](https://githu
 
 ## Run the Workbench developer application
 
-From the parent folder, create a sibling checkout:
+In the Workbench checkout:
 
 ```bash
-cd ..
-git clone https://github.com/FAIRmorph/fairmorph-workbench.git
-cd fairmorph-workbench
+cd ../fairmorph-workbench
 pnpm install --frozen-lockfile
 pnpm check
 pnpm tauri dev
@@ -55,6 +56,6 @@ pnpm tauri dev
 
 In Windows PowerShell: `$env:FAIRMORPH_ENGINE_PYTHON = 'C:\path\fairmorph-engine\.venv\Scripts\python.exe'`.
 
-Run checks with `pnpm test:frontend`, `pnpm test:rust` and—when the compatible Engine is configured—`node scripts/test-project-setup.mjs`. The tests do not replace a complete graphical or scientific end-to-end acceptance.
+Run checks with `pnpm test:frontend`, `pnpm test:rust` and—when the compatible Engine is configured—`node scripts/test-project-setup.mjs`, `node scripts/test-run-export.mjs` and `node scripts/test-example.mjs`. The tests do not replace a complete graphical or scientific end-to-end acceptance.
 
-Continue with the [step-by-step Workbench user guide](docs/USER-GUIDE.md) for a two-file CSV example and expected outputs. The Workbench does not provide a production-ready packaged installer, generalized DwC-A/PANGAEA export or fully implemented scientific mapping approvals.
+Continue with the [step-by-step Workbench user guide](docs/USER-GUIDE.md) for the bundled CS-PHOC example and its expected figures. The Workbench does not provide a code-signed installer, a Data Package export or the guided dialog for every field.
