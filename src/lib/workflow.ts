@@ -63,3 +63,8 @@ export function stepStates(snapshot: WorkflowSnapshot): Record<StepId, StepState
 export function nextStep(states: Record<StepId, StepState>): StepId {
   return STEPS.find(step => states[step] === 'todo') ?? (states.result === 'done' ? 'result' : 'project');
 }
+
+/** The step after this one on the path; none after the last. */
+export function followingStep(step: StepId): StepId | null {
+  return STEPS[STEPS.indexOf(step) + 1] ?? null;
+}

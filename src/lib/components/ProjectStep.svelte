@@ -2,8 +2,8 @@
   import { t } from '$lib/i18n';
   import { shortRevision } from '$lib/run-report';
   import { workbench as wb } from '$lib/workbench.svelte';
-  import { nextStep } from '$lib/workflow';
   import Badge from './Badge.svelte';
+  import StepFooter from './StepFooter.svelte';
 
   async function attach() {
     const template = await wb.chooseRules();
@@ -42,11 +42,11 @@
         <code title={wb.approval.rules_sha256}>{t.project.rulesRevision(shortRevision(wb.approval.rules_sha256))}</code>
         {#if wb.rules.parent_sha256}<span class="note"> · {t.project.rulesParent(shortRevision(wb.rules.parent_sha256))}</span>{/if}
       </p>
-      <button class="primary" onclick={() => wb.go(nextStep(wb.states))} disabled={!!wb.busy}>{t.project.continue}</button>
     {:else}
       <p class="note">{t.project.noRules}</p>
       <button onclick={attach} disabled={!!wb.busy || !wb.project.resources.length}>{t.project.attachRules}</button>
     {/if}
+    <StepFooter step="project" />
   </section>
 {/if}
 

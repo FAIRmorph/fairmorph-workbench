@@ -5,6 +5,7 @@
   import { workbench as wb } from '$lib/workbench.svelte';
   import AuditView from './AuditView.svelte';
   import Badge from './Badge.svelte';
+  import StepFooter from './StepFooter.svelte';
 
   let run = $derived(wb.runView);
   let statements = $derived(run ? fieldStatements(run) : []);
@@ -37,6 +38,7 @@
   {:else}
     <p>{t.result.none}</p>
   {/if}
+  <StepFooter step="result" />
 </section>
 
 <style>

@@ -47,11 +47,11 @@ On Windows PowerShell use `$env:FAIRMORPH_ENGINE_PYTHON = 'C:\path\fairmorph-eng
 
 The **development** launcher resolves a sibling Engine interpreter or `FAIRMORPH_ENGINE_PYTHON`. A **release build** looks for an Engine executable bundled in the Tauri `engine/` resources; completing a development run does **not** imply a distributable installer has been validated.
 
-The Workbench checks the Engine when it starts; the header shows the Engine version, or a message if the Engine cannot be started. A successful check confirms that the local Engine process can be launched; it does not confirm the scientific validity of any dataset.
+The Workbench checks the Engine when it starts. The header shows the open project, the name you confirm with and the Engine version, or a message if the Engine cannot be started. A successful check confirms that the local Engine process can be launched; it does not confirm the scientific validity of any dataset.
 
 ## 2. The steps
 
-On the start page, enter **Your name** once. It is recorded with every confirmation you give in this session. Then open an existing project or create a new one. With a project open, the left side lists the steps of the path; each step is labelled *Real* (runs for real), *Prepared* (prepared once for the example, reviewed and approved by you) or *Partial*, and a placeholder is labelled *Planned*. A step stays unavailable until what it needs exists. **Open or create another project** returns to the start page.
+On the start page, enter **Your name** once. It is recorded with every confirmation you give in this session. Then open an existing project or create a new one. With a project open, the left side lists the steps of the path; each step is labelled *Real* (runs for real), *Prepared* (prepared once for the example, reviewed and approved by you) or *Partial*, and a placeholder is labelled *Planned*. A step stays unavailable until what it needs exists. **Continue** at the end of each step leads to the next one. **Open or create another project** returns to the start page.
 
 | Step | What you do |
 | --- | --- |

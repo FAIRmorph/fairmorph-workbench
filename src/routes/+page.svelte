@@ -36,13 +36,16 @@
 
 <header class="top">
   <div class="brand">
-    <strong>{t.app.title}</strong>
-    {#if wb.project}<span class="project">{wb.project.name}</span>{/if}
+    <img src="/logo.png" alt={t.app.logo} width="44" height="44" />
+    <div class="app-name">{t.app.title}</div>
   </div>
-  <div class="meta">
-    {#if wb.person.trim()}<span>{t.person.label}: <strong>{wb.person.trim()}</strong></span>{/if}
-    {#if wb.engineVersion}<span>{t.app.engine(wb.engineVersion)}</span>{:else if wb.engineError}<span class="error">{t.app.engineMissing}</span>{/if}
-  </div>
+  <dl class="facts">
+    <div><dt>{t.header.project}</dt><dd>{wb.project?.name ?? t.header.none}</dd></div>
+    <div><dt>{t.header.person}</dt><dd>{wb.person.trim() || t.header.none}</dd></div>
+    <div><dt>{t.header.engine}</dt><dd>
+      {#if wb.engineVersion}{wb.engineVersion}{:else if wb.engineError}<span class="error">{t.app.engineMissing}</span>{:else}{t.header.none}{/if}
+    </dd></div>
+  </dl>
 </header>
 <p class="poc note">{t.app.notice}</p>
 
@@ -78,10 +81,14 @@
 </div>
 
 <style>
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .75rem 1.5rem; background: #fff; border-bottom: 1px solid var(--line); }
-  .brand { display: flex; gap: .75rem; align-items: baseline; }
-  .project { color: var(--muted); }
-  .meta { display: flex; gap: 1.25rem; font-size: .85rem; color: var(--muted); }
+  .top { background: #fff; border-bottom: 1px solid var(--line); padding: .9rem 1.5rem .8rem; display: flex; flex-direction: column; gap: .7rem; }
+  .brand { display: flex; align-items: center; gap: .75rem; }
+  .brand img { display: block; }
+  .app-name { font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; }
+  .facts { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 0; padding-top: .6rem; border-top: 1px solid #e2e8f0; }
+  .facts > div { display: flex; flex-direction: column; min-width: 8rem; }
+  .facts dt { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .facts dd { margin: .1rem 0 0; font-size: .95rem; overflow-wrap: anywhere; }
   .poc { margin: 0; padding: .4rem 1.5rem; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; font-size: .82rem; }
   .layout { max-width: 1180px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
   .layout.with-steps { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }

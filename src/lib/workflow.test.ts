@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RuleFile, RulesApproval, RunList } from './engine-protocol';
 import { fieldAnswerLines, mappingLines, questionKeys } from './rule-file';
-import { nextStep, stepStates } from './workflow';
+import { followingStep, nextStep, stepStates } from './workflow';
 
 const sha = (c: string) => c.repeat(64);
 const confirmation = { confirmation_id: 'x', confirmed_by: 'Curator', confirmed_at: '2026-11-29' };
@@ -64,6 +64,14 @@ describe('demonstrator steps', () => {
     states = stepStates({ project: true, approval: changed, questionKeys: keys, runList: two, exported: true });
     expect(states).toMatchObject({ run: 'done', compare: 'done' });
     expect(nextStep(states)).toBe('result');
+  });
+});
+
+describe('continue', () => {
+  it('leads to the following step and ends after the last', () => {
+    expect(followingStep('project')).toBe('questions');
+    expect(followingStep('export')).toBe('compare');
+    expect(followingStep('compare')).toBeNull();
   });
 });
 

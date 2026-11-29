@@ -5,6 +5,7 @@
   import { derivedTermStatements } from '$lib/run-report';
   import { workbench as wb } from '$lib/workbench.svelte';
   import Badge from './Badge.svelte';
+  import StepFooter from './StepFooter.svelte';
   import PersonName from './PersonName.svelte';
 
   const LICENSES = [
@@ -129,6 +130,7 @@
       {/if}
     </section>
   {/if}
+  <StepFooter step="export" />
 </section>
 
 <style>

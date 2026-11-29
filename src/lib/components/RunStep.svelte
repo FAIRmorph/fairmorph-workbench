@@ -4,6 +4,7 @@
   import { shortRevision } from '$lib/run-report';
   import { workbench as wb } from '$lib/workbench.svelte';
   import Badge from './Badge.svelte';
+  import StepFooter from './StepFooter.svelte';
 
   let existing = $derived(wb.runs.findLast(run => run.rules_sha256 === wb.approval?.rules_sha256));
   let answers = $derived(wb.questions.map(key => wb.approval?.fields.find(field => field.key === key))
@@ -34,6 +35,7 @@
         <button onclick={() => wb.go('decisions')}>{t.run.toDecisions}</button>
       </div>
     {/if}
+    <StepFooter step="run" />
   </section>
 {/if}
 

@@ -4,6 +4,7 @@
   import { fieldAnswerLines, fieldKey, mappingLines } from '$lib/rule-file';
   import { workbench as wb } from '$lib/workbench.svelte';
   import Badge from './Badge.svelte';
+  import StepFooter from './StepFooter.svelte';
   import PersonName from './PersonName.svelte';
 
   let fields = $derived((wb.rules?.fields ?? []).map(field => {
@@ -72,6 +73,7 @@
       <button class="primary" onclick={() => wb.approveAll()} disabled={!wb.person.trim() || allConfirmed || !!wb.busy}>
         {wb.person.trim() ? t.decisions.approve(wb.person.trim()) : t.decisions.approveNoPerson}</button>
     </div>
+    <StepFooter step="decisions" />
   </section>
 {/if}
 

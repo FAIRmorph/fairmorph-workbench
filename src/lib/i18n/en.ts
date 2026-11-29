@@ -13,7 +13,16 @@ export const en = {
     engineUnsupported: (command: string) => `The bundled Engine does not support ${command}.`,
     working: 'Working …',
     switchProject: 'Open or create another project',
-    dismiss: 'Dismiss'
+    dismiss: 'Dismiss',
+    logo: 'FAIRmorph logo',
+    continueTo: (step: string) => `Continue: ${step}`,
+    continueLocked: 'Available once this step is done.'
+  },
+  header: {
+    project: 'Project',
+    person: 'Confirming as',
+    engine: 'Engine',
+    none: '–'
   },
   labels: {
     real: 'Real',
@@ -80,8 +89,7 @@ export const en = {
     rulesTitle: (title: string) => `“${title}”`,
     noRules: 'This project has no rule file yet. Choose the prepared rule file; its inputs are connected to the imported files of the same role.',
     attachRules: 'Choose rule file …',
-    missingInput: (inputs: string) => `No imported file for: ${inputs}`,
-    continue: 'Continue'
+    missingInput: (inputs: string) => `No imported file for: ${inputs}`
   },
   questions: {
     heading: 'Answer the questions',
