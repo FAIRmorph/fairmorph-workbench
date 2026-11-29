@@ -1,21 +1,16 @@
 {
   "name": "fairmorph-workbench",
-  "productName": "FAIRmorph Workbench",
-  "identifier": "org.fairmorph.workbench",
   "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Local-first Svelte/Tauri proof-of-concept desktop app for FAIRmorph: a project from a prepared rule file, questions about open fields, confirmed decisions, verified RUNs with a value audit and a Darwin Core Archive with EML, all processed by the FAIRmorph Engine.",
-  "shortDescription": "Local-first desktop UI for FAIRmorph Engine",
   "author": {
-    "name": "FAIRmorph Team",
+    "name": "Titus Keuler",
     "email": "contact@fairmorph.org",
     "url": "https://www.fairmorph.org"
   },
   "license": "Apache-2.0",
-  "copyright": "Titus Keuler",
   "homepage": "https://www.fairmorph.org",
-  "documentation": "https://github.com/FAIRmorph/fairmorph-workbench/blob/main/docs/USER-GUIDE.md",
   "bugs": {
     "url": "https://github.com/fairmorph/fairmorph-workbench/issues"
   },
@@ -33,11 +28,9 @@
   ],
   "scripts": {
     "dev": "vite dev",
-    "build": "pnpm sync:meta && vite build",
+    "build": "vite build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "prepare": "svelte-kit sync || echo ''",
-    "sync:meta": "node scripts/sync-metadata.mjs",
-    "version": "pnpm sync:meta && git add src-tauri/Cargo.toml src-tauri/tauri.conf.json CITATION.cff codemeta.json",
     "test:frontend": "vitest run",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:all": "pnpm check && pnpm test:frontend && pnpm test:rust",
@@ -58,5 +51,33 @@
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
     "vitest": "^5.0.5"
+  },
+  "fairmorph": {
+    "metadata": {
+      "title": "FAIRmorph Workbench",
+      "identifier": "org.fairmorph.workbench",
+      "development-status": "wip",
+      "date-created": "2026-10-27",
+      "programming-languages": [
+        "TypeScript",
+        "Svelte",
+        "Rust"
+      ],
+      "runtime-platforms": [
+        "Tauri 2"
+      ],
+      "operating-systems": [
+        "Linux",
+        "Windows"
+      ],
+      "application-category": "Research Data Curation, Desktop Prototype",
+      "continuous-integration": "ci.yaml",
+      "build-instructions": "INSTALL.md",
+      "documentation": "docs/USER-GUIDE.md",
+      "related-repositories": [
+        "fairmorph-engine",
+        "fairmorph-validations"
+      ]
+    }
   }
 }
