@@ -42,8 +42,8 @@ describe('plain-language RUN report', () => {
     expect(pups.key).toBe('counts/pups');
     expect(pups.revision).toBe(sha('c'));
     expect(pups.confirmedBy).toBe('Curator');
-    expect(pups.sentences).toContain('1 Null als 0 übernommen.');
-    expect(pups.sentences).toContain('2 Zellen mit Fehlwert (leere Zelle) als fehlend übernommen, nicht als 0.');
+    expect(pups.sentences).toContain('1 zero kept as 0.');
+    expect(pups.sentences).toContain('2 cells with a missing value (empty cell) kept as missing, not as 0.');
     expect(fieldStatements(view)).toHaveLength(1);
   });
 
@@ -53,9 +53,9 @@ describe('plain-language RUN report', () => {
 
   it('locates sources by original file name and keeps missing distinct from empty text', () => {
     expect(sourceLabel(view, sha('e'))).toBe('counts.csv');
-    expect(sourceLabel(view, sha('f'))).toBe(`SHA-256 ${'f'.repeat(12)}`);
-    expect(formatAuditValue({ type: 'missing' })).toBe('fehlend');
-    expect(formatAuditValue({ type: 'string', value: '' })).toBe('leer');
+    expect(sourceLabel(view, sha('f'))).toBe('f'.repeat(12));
+    expect(formatAuditValue({ type: 'missing' })).toBe('missing');
+    expect(formatAuditValue({ type: 'string', value: '' })).toBe('empty');
     expect(formatAuditValue({ type: 'integer', value: 0 })).toBe('0');
   });
 
@@ -69,9 +69,9 @@ describe('plain-language RUN report', () => {
       }]
     });
     const [pups] = fieldStatements(converted);
-    expect(pups.sentences).toContain('2 Zellen (leere Zelle) nach der bestätigten Umwandlung als 0 gelesen – '
-      + '„No pups present“; jede im Audit mit Datei, Zeile und Spalte.');
-    expect(pups.sentences).toContain('0 Zellen mit Fehlwert (keine Fehlwert-Kennung) als fehlend übernommen, nicht als 0.');
+    expect(pups.sentences).toContain('2 cells (empty cell) read as 0 by the confirmed conversion – '
+      + '“No pups present”; each one is in the audit with file, row and column.');
+    expect(pups.sentences).toContain('0 cells with a missing value (no missing-value marker) kept as missing, not as 0.');
   });
 });
 
@@ -105,8 +105,8 @@ describe('RUN list and Darwin Core terms from confirmed meanings', () => {
       eml_schema_validated: true, meta_xml_schema_validated: true
     });
     expect(derivedTermStatements(exported)).toEqual([
-      'occurrenceStatus aus der bestätigten Bedeutung von 0 in counts/pups: 3 absent (Zählung 0), '
-        + '4 present, 1 ohne Status. Werte aus counts/notes erhalten keinen Status.'
+      'occurrenceStatus from the confirmed meaning of 0 in counts/pups: 3 absent (count 0), '
+        + '4 present, 1 without status. Values from counts/notes get no status.'
     ]);
   });
 });

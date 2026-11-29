@@ -303,20 +303,55 @@ fn project_imported_resources(project: &Path) -> Result<Value, String> {
     Ok(json!({"resources": resources}))
 }
 
-#[tauri::command]
-pub async fn list_project_resources(project: String) -> Result<Value, String> {
-    let project = validate_project(&project)?;
-    tauri::async_runtime::spawn_blocking(move || project_imported_resources(&project))
-        .await.map_err(|e| e.to_string())?
+/// What the Workbench shows when a project is opened: its name, the rule file the
+/// project has selected (if any) and the imported originals. Read-only.
+fn project_overview(project: &Path) -> Result<Value, String> {
+    let descriptor: Value = serde_json::from_slice(
+        &fs::read(project.join("project.json")).map_err(|e| e.to_string())?
+    ).map_err(|e| format!("Invalid project.json: {e}"))?;
+    let name = descriptor.get("name").and_then(Value::as_str)
+        .filter(|name| !name.trim().is_empty()).ok_or("project.json has no project name")?;
+    let project_id = descriptor.get("project_id").and_then(Value::as_str)
+        .ok_or("project.json has no project identifier")?;
+    let rules = match descriptor.get("active_rules_sha256") {
+        None | Some(Value::Null) => Value::Null,
+        Some(Value::String(sha)) => {
+            validate_revision_sha(sha)?;
+            Value::String(sha.clone())
+        }
+        Some(_) => return Err("Invalid selected rule file in project.json".into()),
+    };
+    let resources = project_imported_resources(project)?;
+    Ok(json!({
+        "project_path": project.to_string_lossy(),
+        "project_id": project_id,
+        "name": name,
+        "active_rules_sha256": rules,
+        "resources": resources["resources"]
+    }))
 }
 
 #[tauri::command]
-pub async fn choose_source_files(app: AppHandle) -> Result<Vec<String>, String> {
+pub async fn open_project(project: String) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    tauri::async_runtime::spawn_blocking(move || project_overview(&project))
+        .await.map_err(|e| e.to_string())?
+}
+
+/// Pick one original file for a rule file input of the given format.
+#[tauri::command]
+pub async fn choose_source_file(app: AppHandle, format: String) -> Result<Option<String>, String> {
+    let (label, extension) = match format.as_str() {
+        "csv" => ("CSV table", "csv"),
+        "parquet" => ("Parquet table", "parquet"),
+        _ => return Err("Unknown input format".into()),
+    };
     tauri::async_runtime::spawn_blocking(move || {
-        let paths = app.dialog().file().blocking_pick_files().unwrap_or_default();
-        paths.into_iter().map(|item| item.into_path()
-            .map(|p| p.to_string_lossy().into_owned())
-            .map_err(|e| e.to_string())).collect()
+        app.dialog().file().add_filter(label, &[extension]).blocking_pick_file()
+            .map(|item| item.into_path()
+                .map(|p| p.to_string_lossy().into_owned())
+                .map_err(|e| e.to_string()))
+            .transpose()
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -720,13 +755,6 @@ pub async fn select_registered_rules(
 #[tauri::command]
 pub async fn engine_handshake(app: AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || execute(app, "handshake", None))
-        .await.map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn verify_project(app: AppHandle, project: String) -> Result<Value, String> {
-    let project = validate_project(&project)?;
-    tauri::async_runtime::spawn_blocking(move || execute(app, "verify-project", Some(&project)))
         .await.map_err(|e| e.to_string())?
 }
 
@@ -1163,6 +1191,31 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
         std::fs::write(&path, b"{}").unwrap();
         assert!(project_imported_resources(&dir).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn opened_project_names_its_selected_rule_file_and_imports() {
+        use super::project_overview;
+        let dir = std::env::temp_dir().join(format!(
+            "fairmorph-open-project-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                .unwrap().as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("imports")).unwrap();
+        let descriptor = dir.join("project.json");
+        let mut project = json!({"name": "Seals", "project_id": "46343bbd-7356-46c3-bee4-76a31224355e"});
+        std::fs::write(&descriptor, serde_json::to_vec(&project).unwrap()).unwrap();
+        let opened = project_overview(&dir).unwrap();
+        assert_eq!(opened["name"], "Seals");
+        assert!(opened["active_rules_sha256"].is_null());
+        assert_eq!(opened["resources"], json!([]));
+        project["active_rules_sha256"] = json!("b".repeat(64));
+        std::fs::write(&descriptor, serde_json::to_vec(&project).unwrap()).unwrap();
+        assert_eq!(project_overview(&dir).unwrap()["active_rules_sha256"], "b".repeat(64));
+        project["active_rules_sha256"] = json!("../rules");
+        std::fs::write(&descriptor, serde_json::to_vec(&project).unwrap()).unwrap();
+        assert!(project_overview(&dir).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, engineErrorCode, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
+import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, engineErrorCode, FieldFacts, RevisedField, OpenedProject, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
 
 describe('Engine RUN/2 boundary', () => {
   it('accepts Engine handshake and run support', () => {
@@ -128,7 +128,7 @@ describe('rule file setup protocol', () => {
   it('reads the confirmation status of the rule set and every field', () => {
     const confirmation = {confirmation_id: 'c1', confirmed_by: 'A. Researcher', confirmed_at: '2026-11-29T10:00:00+00:00'};
     const status = RulesStatus.parse({
-      rules: {schema_version: 'fairmorph.rules/1', steps: []},
+      rules: {schema_version: 'fairmorph.rules/1', parent_sha256: 'b'.repeat(64), fields: [], steps: [], outputs: ['omit']},
       approval: {
         rules_sha256: sha,
         rule_set: {revision: 'c'.repeat(64), confirmation},
@@ -141,6 +141,7 @@ describe('rule file setup protocol', () => {
     expect(status.approval.rule_set.confirmation?.confirmed_by).toBe('A. Researcher');
     expect(status.approval.fields.map(f => f.status)).toEqual(['defined', 'unresolved']);
     expect(RulesStatus.safeParse({...status, rules: {schema_version: 'fairmorph.pipeline/1'}}).success).toBe(false);
+    expect(status.rules.parent_sha256).toBe('b'.repeat(64));
   });
   it('reads field facts and a recorded answer, without any suggested answer', () => {
     const facts = FieldFacts.parse({
@@ -166,45 +167,30 @@ describe('rule file setup protocol', () => {
   });
 });
 
-describe('Engine project integrity verification contract', () => {
+describe('opened project contract', () => {
   const valid = {
-    project_path: '/tmp/project.fairmorph',
-    source_objects: 2,
-    completed_runs: 1,
-    exports: 0,
-    status: 'verified'
+    project_path: '/tmp/project',
+    project_id: '46343bbd-7356-46c3-bee4-76a31224355e',
+    name: 'Seals',
+    active_rules_sha256: null,
+    resources: [{
+      resource_id: 'resource-counts-' + 'a'.repeat(64),
+      role: 'counts',
+      original_name: 'counts.csv',
+      sha256: 'a'.repeat(64)
+    }]
   };
 
-  it('accepts the Engine verify-project result and zero exports', () => {
-    expect(ProjectVerification.parse(valid)).toEqual(valid);
-    expect(ProjectVerification.parse({ ...valid, completed_runs: 0 }).completed_runs).toBe(0);
+  it('accepts a project with or without a selected rule file', () => {
+    expect(OpenedProject.parse(valid).resources[0].original_name).toBe('counts.csv');
+    expect(OpenedProject.parse({ ...valid, active_rules_sha256: 'b'.repeat(64) }).active_rules_sha256).toBe('b'.repeat(64));
   });
 
-  it('rejects failed status and malformed or negative counters', () => {
-    expect(ProjectVerification.safeParse({ ...valid, status: 'invalid' }).success).toBe(false);
-    expect(ProjectVerification.safeParse({ ...valid, source_objects: -1 }).success).toBe(false);
-    expect(ProjectVerification.safeParse({ ...valid, completed_runs: 1.5 }).success).toBe(false);
-    expect(ProjectVerification.safeParse({ ...valid, exports: '0' }).success).toBe(false);
-    expect(ProjectVerification.safeParse({ ...valid, project_path: '' }).success).toBe(false);
-  });
-});
-
-describe('existing project resource catalog contract', () => {
-  const valid = { resources: [{
-    resource_id: 'resource-counts-' + 'a'.repeat(64),
-    role: 'counts',
-    original_name: 'counts.csv',
-    sha256: 'a'.repeat(64)
-  }] };
-
-  it('accepts imported resources in existing projects', () => {
-    expect(ExistingProjectResources.parse(valid).resources[0].original_name).toBe('counts.csv');
-    expect(ExistingProjectResources.parse({ resources: [] }).resources).toEqual([]);
-  });
-
-  it('rejects malformed resource identifiers and checksums', () => {
-    expect(ExistingProjectResources.safeParse({ resources: [{ ...valid.resources[0], sha256: 'bad' }] }).success).toBe(false);
-    expect(ExistingProjectResources.safeParse({ resources: [{ ...valid.resources[0], resource_id: '' }] }).success).toBe(false);
-    expect(ExistingProjectResources.safeParse({ resources: [{ ...valid.resources[0], original_name: '' }] }).success).toBe(false);
+  it('rejects malformed rule file revisions, resource identifiers and checksums', () => {
+    const resource = valid.resources[0];
+    expect(OpenedProject.safeParse({ ...valid, active_rules_sha256: 'x' }).success).toBe(false);
+    expect(OpenedProject.safeParse({ ...valid, resources: [{ ...resource, sha256: 'bad' }] }).success).toBe(false);
+    expect(OpenedProject.safeParse({ ...valid, resources: [{ ...resource, resource_id: '' }] }).success).toBe(false);
+    expect(OpenedProject.safeParse({ ...valid, name: '' }).success).toBe(false);
   });
 });

@@ -19,10 +19,10 @@ The [v0.1.2 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releas
 | Connect to the Engine | Demonstrated | Local process handshake and connection status |
 | Create or open a project | Demonstrated | New local project folder; existing folders are never overwritten |
 | Import files | Demonstrated | Original files stay unchanged; the app shows each file's checksum |
-| Confirm and run a rule file | Demonstrated | Bind a prepared rule file to imported files, see which field definitions and steps are confirmed, confirm them by name and run it |
+| Approve and run a rule file | Demonstrated | A new project starts from a prepared rule file and one original per input; the app shows its field definitions, steps and Darwin Core mapping as readable answers, you approve them as a whole by name and run it |
 | Result and audit | Demonstrated | The verified RUN in plain words – per confirmed field how many zeros were kept as zero, how many missing cells were kept as missing and which answer revision was used – and an audit view with counts per field and step and every changed, rejected or out-of-limit value with file, row, column and the value before and after |
-| Check integrity | Demonstrated | Verify that sources and RUNs are unchanged |
-| Dataset metadata | Demonstrated | Edit, register and confirm a versioned title, creator, contact, abstract and licence |
+| Check integrity | Demonstrated | Every RUN shown is recomputed from the unchanged originals and verified; the list of RUNs checks each RUN's checksums |
+| Dataset metadata | Demonstrated | Enter and confirm a versioned title, creator, contact, abstract and licence |
 | Answer the questions for one field | Demonstrated | For a field left open in a prepared rule file: the app shows how many cells hold `0`, how many are empty and sample values, offers no suggested answer, and records your answers (meaning, zero, empty cells, type, limits) as a new rule file revision that you confirm. An empty cell either stays missing or, if you answer "none present", is read as `0` – a confirmed conversion whose every cell the audit lists |
 | Change an answer and run again | Demonstrated | A changed answer produces a new rule file revision and, once confirmed, a new RUN; earlier RUNs stay unchanged, and the list of RUNs shows each one with its answer revisions |
 | Guided questions about field meanings, units and missing values for any field | Planned | Core of the funded development phase |
@@ -48,12 +48,13 @@ id,date
 **`counts.csv`**
 
 ```csv
-id,count
-1,0
-2,4
+id,event_id,count
+1,1,0
+2,1,4
+3,2,
 ```
 
-Choose **New Project**, import both files with the roles `events` and `counts`, select the rule file template from the [user guide](docs/USER-GUIDE.md#3-configure-and-confirm-a-rule-file), confirm it with your name, start the RUN and verify the project. You get one verified RUN with a two-row result table; the source files stay untouched.
+Enter your name, choose **New project** with the rule file from the [user guide](docs/USER-GUIDE.md#3-create-a-project) and one file per input, then follow the steps: answer the questions about `count`, approve the prepared decisions, run, read the result and the audit, and change the answer for empty cells to see a second run with exactly one converted cell. The source files stay untouched.
 
 ## Develop
 
@@ -67,7 +68,7 @@ pnpm test:rust
 pnpm tauri dev
 ```
 
-With a compatible Engine installed, `node scripts/test-project-setup.mjs` runs an integration test with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system. Some UI labels are currently German.
+With a compatible Engine installed, `node scripts/test-project-setup.mjs` runs an integration test with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system.
 
 ## Documentation
 
