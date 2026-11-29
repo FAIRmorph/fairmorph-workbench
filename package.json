@@ -2,7 +2,7 @@
   "name": "fairmorph-workbench",
   "productName": "FAIRmorph Workbench",
   "identifier": "org.fairmorph.workbench",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "description": "Local-first Svelte/Tauri proof-of-concept desktop app for FAIRmorph: a project from a prepared rule file, questions about open fields, confirmed decisions, verified RUNs with a value audit and a Darwin Core Archive with EML, all processed by the FAIRmorph Engine.",
