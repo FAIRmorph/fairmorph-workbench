@@ -5,9 +5,10 @@
   import { listen } from '@tauri-apps/api/event';
   import {
     ApprovedDatasetMetadata, DatasetMetadataStatus, HandshakeResult,
-    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, engineErrorCode,
-    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type FieldFactsInfo, type ProjectVerificationResult, type ExistingProjectResource
+    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, RunView, DwcaExport, engineErrorCode,
+    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type FieldFactsInfo, type ProjectVerificationResult, type ExistingProjectResource, type RunViewInfo, type DwcaExportInfo, type PersonInfo
   } from '$lib/engine-protocol';
+  import { ENTRY_KINDS, fieldStatements, formatAuditValue, shortRevision, sourceLabel, unconfirmedFields } from '$lib/run-report';
 
   let project = $state('');
   let newName = $state('');
@@ -67,6 +68,19 @@
   let verificationBusy = $state(false);
   let dataset = $state<DatasetMetadata | null>(null);
   let title = $state('');
+  let abstractText = $state('');
+  let license = $state('');
+  let creator = $state({ given_name: '', surname: '', organization: '', orcid: '' });
+  let contactIsCreator = $state(true);
+  let contact = $state({ given_name: '', surname: '', email: '' });
+  let runView = $state<RunViewInfo | null>(null);
+  let runViewProject = $state('');
+  let runViewError = $state('');
+  let dwcaExport = $state<DwcaExportInfo | null>(null);
+  let exportError = $state('');
+  let savedArchive = $state('');
+  let statements = $derived(runView ? fieldStatements(runView) : []);
+  let notApplied = $derived(runView ? unconfirmedFields(runView) : []);
   let confirmingUser = $state('');
   let stagedSha = $state<string | null>(null);
   let savedDraft = $state(false);
@@ -98,6 +112,21 @@
     savedDraft = false;
     information = '';
     title = '';
+    abstractText = '';
+    license = '';
+    creator = { given_name: '', surname: '', organization: '', orcid: '' };
+    contactIsCreator = true;
+    contact = { given_name: '', surname: '', email: '' };
+  }
+
+  function metadataEdited() {
+    stagedSha = null;
+    savedDraft = false;
+    information = '';
+  }
+
+  function personDraft(person: { given_name: string; surname: string; organization?: string; email?: string; orcid?: string }) {
+    return person.surname.trim() ? [person] : [];
   }
 
   onMount(() => {
@@ -504,6 +533,21 @@
       dataset = response;
       currentProject = target;
       title = response.title ?? '';
+      const metadata = response.metadata;
+      abstractText = metadata?.abstract ?? '';
+      license = metadata?.license ?? '';
+      const first = (people?: PersonInfo[]) => people?.[0];
+      const savedCreator = first(metadata?.creators);
+      const savedContact = first(metadata?.contacts);
+      creator = {
+        given_name: savedCreator?.given_name ?? '', surname: savedCreator?.surname ?? '',
+        organization: savedCreator?.organization ?? '', orcid: savedCreator?.orcid ?? ''
+      };
+      contactIsCreator = !savedContact || JSON.stringify(savedContact) === JSON.stringify(savedCreator);
+      contact = {
+        given_name: savedContact?.given_name ?? '', surname: savedContact?.surname ?? '',
+        email: savedContact?.email ?? ''
+      };
     } catch (e) {
       invalidateEditor();
       error = String(e);
@@ -520,10 +564,17 @@
     stagedSha = null;
     savedDraft = false;
     try {
+      const creators = personDraft(creator);
       await invoke('save_dataset_metadata_draft', {
         project: currentProject,
-        title,
-        parentRevisionSha256: dataset.revision_sha256
+        draft: {
+          title,
+          abstract_text: abstractText,
+          license: license || null,
+          creators,
+          contacts: contactIsCreator ? creators : personDraft(contact),
+          parent_revision_sha256: dataset.revision_sha256
+        }
       });
       savedDraft = true;
       information = 'Entwurf gespeichert, noch nicht registriert oder bestätigt.';
@@ -603,8 +654,14 @@
     verificationError = '';
     progress = null;
     const target = project.trim();
+    runView = null;
+    runViewError = '';
+    dwcaExport = null;
+    exportError = '';
+    savedArchive = '';
     try {
       run = RunResult.parse(await invoke('run_project', { project: target }));
+      await loadRunView(target, run.run_id);
     } catch (e) {
       const message = String(e);
       if (engineErrorCode(message) === 'approval_required') {
@@ -620,6 +677,51 @@
       } else {
         error = message;
       }
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function loadRunView(target: string, runId: string) {
+    try {
+      const view = RunView.parse(await invoke('show_run', { project: target, runId }));
+      if (project.trim() === target) {
+        runView = view;
+        runViewProject = target;
+      }
+    } catch (e) {
+      if (project.trim() === target) runViewError = String(e);
+    }
+  }
+
+  async function exportArchive() {
+    if (!runView || busy || project.trim() !== runViewProject) return;
+    busy = true;
+    exportError = '';
+    dwcaExport = null;
+    savedArchive = '';
+    const target = runViewProject;
+    try {
+      const exported = DwcaExport.parse(await invoke('export_dwca', { project: target, runId: runView.run_id }));
+      if (project.trim() === target) dwcaExport = exported;
+    } catch (e) {
+      exportError = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveArchive() {
+    if (!dwcaExport || busy || project.trim() !== runViewProject) return;
+    busy = true;
+    exportError = '';
+    try {
+      const saved = await invoke<string | null>('save_export_archive', {
+        project: runViewProject, exportId: dwcaExport.export_id
+      });
+      if (saved) savedArchive = saved;
+    } catch (e) {
+      exportError = String(e);
     } finally {
       busy = false;
     }
@@ -868,15 +970,49 @@
   {/if}
 
   <section aria-labelledby="metadata-title">
-    <h2 id="metadata-title">Datensatztitel · neue Revision</h2>
+    <h2 id="metadata-title">Datensatz-Metadaten · neue Revision</h2>
+    <p class="note">Titel, Personen, Kurzbeschreibung und Lizenz beschreiben den Datensatz im EML eines Exports.
+      Für ein Darwin Core Archive braucht EML mindestens eine erstellende Person und eine Kontaktperson.</p>
     {#if dataset && project.trim() === currentProject}
-      <p>Aktueller Status: {dataset.status === 'approved' ? 'bestätigt' : 'noch kein Datensatztitel bestätigt'}</p>
+      <p>Aktueller Status: {dataset.status === 'approved' ? 'bestätigt' : 'noch keine Datensatz-Metadaten bestätigt'}</p>
       {#if dataset.revision_sha256}
         <p class="note">Aktive Revision: <code>{dataset.revision_sha256}</code></p>
       {/if}
       <label for="title">Datensatztitel</label>
-      <input id="title" type="text" bind:value={title} maxlength="255" disabled={busy}
-        oninput={() => { stagedSha = null; savedDraft = false; information = ''; }} />
+      <input id="title" type="text" bind:value={title} maxlength="255" disabled={busy} oninput={metadataEdited} />
+      <label for="abstract">Kurzbeschreibung (optional)</label>
+      <textarea id="abstract" rows="3" bind:value={abstractText} disabled={busy} oninput={metadataEdited}></textarea>
+      <label for="license">Lizenz des Datensatzes (optional)</label>
+      <select id="license" bind:value={license} disabled={busy} onchange={metadataEdited}>
+        <option value="">Keine Angabe</option>
+        <option value="https://creativecommons.org/publicdomain/zero/1.0/legalcode">CC0 1.0</option>
+        <option value="https://creativecommons.org/licenses/by/4.0/legalcode">CC BY 4.0</option>
+        <option value="https://creativecommons.org/licenses/by-nc/4.0/legalcode">CC BY-NC 4.0</option>
+      </select>
+      <fieldset>
+        <legend>Erstellende Person</legend>
+        <label for="creator-given">Vorname (optional)</label>
+        <input id="creator-given" type="text" bind:value={creator.given_name} disabled={busy} oninput={metadataEdited} />
+        <label for="creator-surname">Nachname</label>
+        <input id="creator-surname" type="text" bind:value={creator.surname} disabled={busy} oninput={metadataEdited} />
+        <label for="creator-organization">Organisation (optional)</label>
+        <input id="creator-organization" type="text" bind:value={creator.organization} disabled={busy} oninput={metadataEdited} />
+        <label for="creator-orcid">ORCID (optional, z. B. 0000-0002-1825-0097)</label>
+        <input id="creator-orcid" type="text" bind:value={creator.orcid} disabled={busy} oninput={metadataEdited} />
+      </fieldset>
+      <label class="inline"><input type="checkbox" bind:checked={contactIsCreator} disabled={busy} onchange={metadataEdited} />
+        Die erstellende Person ist auch die Kontaktperson</label>
+      {#if !contactIsCreator}
+        <fieldset>
+          <legend>Kontaktperson</legend>
+          <label for="contact-given">Vorname (optional)</label>
+          <input id="contact-given" type="text" bind:value={contact.given_name} disabled={busy} oninput={metadataEdited} />
+          <label for="contact-surname">Nachname</label>
+          <input id="contact-surname" type="text" bind:value={contact.surname} disabled={busy} oninput={metadataEdited} />
+          <label for="contact-email">E-Mail (optional)</label>
+          <input id="contact-email" type="email" bind:value={contact.email} disabled={busy} oninput={metadataEdited} />
+        </fieldset>
+      {/if}
       <button disabled={busy || title.trim().length < 5 || title.trim().length > 255}
         onclick={saveDraft}>1. Entwurf speichern</button>
       <button disabled={busy || !savedDraft} onclick={stageDraft}>2. Revision registrieren</button>
@@ -902,7 +1038,7 @@
       <p class="note" role="status">Noch nicht RUN-bereit: Im aktuellen Projekt zuerst eine Regeldatei-Vorlage auswählen, die Ressourcen zuordnen, die Regeldatei registrieren und auswählen.</p>
     {/if}
     <p class="note">Die Engine prüft, ob Regelsatz und verwendete Felder der ausgewählten Regeldatei bestätigt sind, und fixiert
-      Bestätigungen und die bestätigte Datensatztitelrevision im neuen RUN-Snapshot. Unbestätigte Entwürfe bleiben unwirksam.</p>
+      Bestätigungen und die bestätigte Revision der Datensatz-Metadaten im neuen RUN-Snapshot. Unbestätigte Entwürfe bleiben unwirksam.</p>
     <div>
       <button disabled={!project.trim() || busy || setupBusy || rulesBusy || verificationBusy}
         onclick={verifyCurrentProject}>{verificationBusy ? 'Integrität wird geprüft …' : 'Projektintegrität prüfen'}</button>
@@ -922,7 +1058,6 @@
       <div aria-live="polite">
         <h3>RUN abgeschlossen</h3>
         <p>RUN-ID: <code>{run.run_id}</code></p>
-        <p>Audit: {run.counts.changed} geänderte Werte · {run.counts.rejected} abgelehnte Werte · {run.counts.finding} Befunde außerhalb einer Grenze</p>
         <table>
           <thead><tr><th>Ausgabetabelle</th><th>Zeilen</th><th>Spalten</th></tr></thead>
           <tbody>
@@ -933,9 +1068,111 @@
         </table>
       </div>
     {/if}
+    {#if runViewError}<p role="alert" class="error">RUN-Ansicht nicht verfügbar: {runViewError}</p>{/if}
+    {#if runView && runViewProject === project.trim()}
+      <section aria-labelledby="result-title" class="inner">
+        <h3 id="result-title">Ergebnis in Worten</h3>
+        <p role="status"><strong>RUN verifiziert:</strong> Die Engine hat den RUN aus den unveränderten Originalen und der
+          bestätigten Regeldatei nachgerechnet; Ausgaben, Audit und Bestätigungen stimmen überein.</p>
+        <p class="note">Regeldatei <code>{shortRevision(runView.rules_sha256)}</code> · Regelsatz-Revision
+          <code>{shortRevision(runView.approval.rule_set.revision)}</code>
+          {#if runView.approval.rule_set.confirmation}, bestätigt von {runView.approval.rule_set.confirmation.confirmed_by}
+            am {runView.approval.rule_set.confirmation.confirmed_at}{/if}</p>
+        {#each statements as statement}
+          <div class="statement">
+            <p><strong><code>{statement.key}</code></strong> · Antwort-Revision <code>{shortRevision(statement.revision)}</code>
+              {#if statement.confirmedBy}, bestätigt von {statement.confirmedBy} am {statement.confirmedAt}{/if}</p>
+            <ul>{#each statement.sentences as sentence}<li>{sentence}</li>{/each}</ul>
+          </div>
+        {/each}
+        {#if notApplied.length}
+          <p class="note">Definiert, aber nicht bestätigt und daher nicht angewendet: {notApplied.join(', ')}</p>
+        {/if}
+        <ul>
+          {#each runView.steps as step}
+            <li><strong>{step.purpose ?? step.step_id}</strong> – {step.records_left_out} Datensätze ausgelassen,
+              {step.values_changed} Werte geändert.</li>
+          {/each}
+        </ul>
+        <p>Insgesamt: {runView.counts.changed} geänderte Werte · {runView.counts.rejected} abgelehnte Werte ·
+          {runView.counts.finding} Werte außerhalb einer bestätigten Grenze. Nichts wurde stillschweigend geändert:
+          Jede Änderung, jede Ablehnung und jeder Befund steht einzeln im Audit.</p>
+      </section>
+
+      <section aria-labelledby="audit-title" class="inner">
+        <h3 id="audit-title">Audit</h3>
+        <h4>Je Feld</h4>
+        <table>
+          <thead><tr><th>Feld</th><th>gelesen</th><th>geändert</th><th>unverändert</th><th>abgelehnt</th><th>außerhalb Grenzen</th></tr></thead>
+          <tbody>
+            {#each runView.fields.filter(field => field.read !== undefined) as field}
+              <tr><td><code>{field.key}</code></td><td>{field.read}</td><td>0</td>
+                <td>{(field.valid ?? 0) + (field.missing ?? 0)}</td><td>{field.rejected}</td><td>{field.findings}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+        <p class="note">Beim Lesen ändert die Engine keine Werte: Fehlwerte bleiben fehlend, nicht lesbare Werte werden
+          abgelehnt, Werte außerhalb einer Grenze bleiben unverändert und werden als Befund gelistet.</p>
+        <h4>Je Schritt</h4>
+        <table>
+          <thead><tr><th>Schritt</th><th>Datensätze ein</th><th>aus</th><th>ausgelassen</th><th>Werte geändert</th></tr></thead>
+          <tbody>
+            {#each runView.steps as step}
+              <tr><td><code>{step.step_id}</code> <span class="note">{step.operator}</span></td>
+                <td>{step.input_rows.join(' + ')}</td><td>{step.output_rows}</td><td>{step.records_left_out}</td><td>{step.values_changed}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+        <h4>Einzelne Einträge</h4>
+        {#if runView.entries_total === 0}
+          <p>Keine Einträge: Kein Wert wurde geändert oder abgelehnt, und kein Wert liegt außerhalb einer bestätigten Grenze.</p>
+        {:else}
+          {#if runView.entries.length < runView.entries_total}
+            <p class="note">Die ersten {runView.entries.length} von {runView.entries_total} Einträgen. Filtern und Blättern sind geplant.</p>
+          {/if}
+          <table>
+            <thead><tr><th>Art</th><th>Regel</th><th>Datei</th><th>Zeile</th><th>Spalte</th><th>vorher</th><th>nachher</th><th>Hinweis</th></tr></thead>
+            <tbody>
+              {#each runView.entries as entry}
+                <tr><td>{ENTRY_KINDS[entry.kind]}</td><td><code>{entry.rule}</code></td>
+                  <td>{sourceLabel(runView, entry.source_object)}</td><td>{entry.source_row ?? '–'}</td>
+                  <td>{entry.source_column ?? '–'}</td><td>{formatAuditValue(entry.before)}</td>
+                  <td>{formatAuditValue(entry.after)}</td><td>{entry.message ?? ''}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+        <p class="note">Zeilen zählen in der Originaldatei; die Kopfzeile ist Zeile 1.</p>
+      </section>
+
+      <section aria-labelledby="export-title" class="inner">
+        <h3 id="export-title">Darwin Core Archive mit EML <span class="badge">Teilweise</span></h3>
+        {#if runView.has_dwca_mapping}
+          <p class="note">Die Engine erzeugt das Archiv aus diesem RUN, der Darwin-Core-Zuordnung seiner Regeldatei und den
+            bestätigten Datensatz-Metadaten. Der EML-Abschnitt <code>methods</code> nennt den RUN, die Antwort-Revisionen und
+            die Verarbeitungsschritte. Das Audit bleibt im Projekt.</p>
+          <button disabled={busy} onclick={exportArchive}>Archiv erzeugen</button>
+        {:else}
+          <p class="note">Die Regeldatei dieses RUNs enthält keine Darwin-Core-Zuordnung (<code>mappings.dwca</code>).</p>
+        {/if}
+        {#if dwcaExport}
+          <div role="status">
+            <p><strong>Archiv erzeugt:</strong> Export <code>{dwcaExport.export_id}</code></p>
+            <ul>
+              {#each dwcaExport.tables as table}<li>{table.row_type}: {table.rows} Datensätze ({table.file})</li>{/each}
+              <li>eml.xml gegen das EML-2.2.0-Schema und meta.xml gegen das TDWG-Text-Schema validiert.</li>
+            </ul>
+            <p class="note">Nicht gegen ein GBIF-Profil oder die Darwin-Core-Begriffsliste geprüft.</p>
+            <button disabled={busy} onclick={saveArchive}>Archiv speichern …</button>
+            {#if savedArchive}<p>Gespeichert unter <code>{savedArchive}</code></p>{/if}
+          </div>
+        {/if}
+        {#if exportError}<p role="alert" class="error">Export nicht möglich: {exportError}</p>{/if}
+      </section>
+    {/if}
   </section>
   {#if error}<p role="alert" class="error">{error}</p>{/if}
-  <p class="note">Geführter Felddialog, Audit-Ansicht und Exporte aus der Workbench sind geplant.</p>
+  <p class="note">Der geführte Felddialog für beliebige Felder ist geplant.</p>
 </main>
 <style>
   main { max-width: 850px; margin: 2rem auto; padding: 0 1.5rem; font-family: system-ui, sans-serif; }
@@ -957,5 +1194,11 @@
   .source-row label { min-width: 160px; }
   .question { border-top: 1px solid #cbd5e1; margin-top: 1rem; padding-top: .5rem; }
   fieldset { border: 1px solid #cbd5e1; border-radius: 6px; margin: 0 0 .75rem; padding: .75rem; }
-  select { display: block; width: 100%; padding: .6rem; margin-top: .3rem; }
+  select { display: block; width: 100%; padding: .6rem; margin-top: .3rem; margin-bottom: .75rem; }
+  textarea { display: block; box-sizing: border-box; width: 100%; padding: .6rem; margin-bottom: .75rem; font: inherit; }
+  label.inline { display: flex; gap: .5rem; align-items: center; font-weight: normal; }
+  label.inline input { width: auto; margin: 0; }
+  section.inner { margin: 1rem 0 0; }
+  .statement { border-top: 1px solid #e2e8f0; padding-top: .25rem; }
+  .badge { font-size: .75rem; font-weight: 600; border: 1px solid #94a3b8; border-radius: 4px; padding: .1rem .35rem; vertical-align: middle; }
 </style>

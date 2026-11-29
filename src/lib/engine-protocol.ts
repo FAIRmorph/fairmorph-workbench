@@ -28,12 +28,32 @@ export const HandshakeResult = z.object({
   engine_version: z.string().min(1),
   commands: z.array(z.string())
 });
+const Person = z.object({
+  given_name: z.string().optional(),
+  surname: z.string().min(1),
+  organization: z.string().optional(),
+  email: z.string().optional(),
+  orcid: z.string().optional()
+});
+export type PersonInfo = z.infer<typeof Person>;
+/** Descriptive dataset metadata of the approved revision (used for EML). */
+export const DatasetMetadataContent = z.object({
+  title: z.string().min(5),
+  abstract: z.string().optional(),
+  language: z.string().optional(),
+  license: z.string().optional(),
+  creators: z.array(Person).optional(),
+  contacts: z.array(Person).optional()
+});
 export const DatasetMetadataStatus = z.union([
-  z.object({ status: z.literal('unconfigured'), revision_sha256: z.null(), title: z.null() }),
+  z.object({
+    status: z.literal('unconfigured'), revision_sha256: z.null(), title: z.null(), metadata: z.null()
+  }),
   z.object({
     status: z.literal('approved'),
     revision_sha256: z.string().regex(/^[0-9a-f]{64}$/),
     title: z.string().min(5),
+    metadata: DatasetMetadataContent,
     confirmed_by: z.string().min(1),
     confirmed_at: z.string().min(1)
   })
@@ -47,6 +67,7 @@ export const ApprovedDatasetMetadata = z.object({
   status: z.literal('approved'),
   revision_sha256: z.string().regex(/^[0-9a-f]{64}$/),
   title: z.string().min(5),
+  metadata: DatasetMetadataContent,
   confirmed_by: z.string().min(1),
   confirmed_at: z.string().min(1)
 });
@@ -184,3 +205,90 @@ export const ProjectVerification = z.object({
   status: z.literal('verified')
 });
 export type ProjectVerificationResult = z.infer<typeof ProjectVerification>;
+
+const AuditValue = z.object({
+  type: z.enum(['missing', 'boolean', 'integer', 'number', 'date', 'string']),
+  value: z.union([z.string(), z.number(), z.boolean()]).optional()
+});
+export type AuditValueInfo = z.infer<typeof AuditValue>;
+const Count = z.number().int().nonnegative();
+/** A verified RUN for people (show-run): decisions, counts and located audit entries. */
+export const RunView = z.object({
+  run_id: z.string().min(1),
+  started_at: z.string().min(1),
+  engine_version: z.string().min(1),
+  rules_sha256: Sha256,
+  verified: z.literal(true),
+  approval: RulesApproval.omit({ fields: true }).extend({
+    fields: z.array(RulesApproval.shape.fields.element.omit({ status: true }).passthrough())
+  }),
+  sources: z.array(z.object({
+    name: z.string().min(1),
+    sha256: Sha256,
+    original_names: z.array(z.string())
+  }).passthrough()),
+  fields: z.array(z.object({
+    key: z.string().min(1),
+    revision: Sha256,
+    used_by: z.array(z.string()),
+    confirmed: z.boolean(),
+    type: z.string().optional(),
+    read: Count.optional(),
+    missing: Count.optional(),
+    valid: Count.optional(),
+    zeros: Count.optional(),
+    rejected: Count.optional(),
+    findings: Count.optional(),
+    definition: z.object({
+      type: z.string(),
+      missingValues: z.array(z.string()).optional(),
+      constraints: z.record(z.string(), z.unknown()).optional()
+    }).passthrough().nullable()
+  })),
+  steps: z.array(z.object({
+    step_id: z.string().min(1),
+    operator: z.string().min(1),
+    purpose: z.string().nullable(),
+    uses: z.array(z.string()),
+    input_rows: z.array(Count),
+    output_rows: Count,
+    records_left_out: Count,
+    values_changed: Count
+  }).passthrough()),
+  outputs: z.array(RunOutput),
+  counts: RunResult.shape.counts,
+  has_dwca_mapping: z.boolean(),
+  entries: z.array(z.object({
+    kind: z.enum(['changed', 'rejected', 'finding']),
+    rule: z.string().min(1),
+    rule_revision: z.string().min(1),
+    source_object: Sha256.nullable(),
+    source_row: z.number().int().nullable(),
+    source_column: z.string().nullable(),
+    before: AuditValue,
+    after: AuditValue,
+    message: z.string().nullable()
+  })),
+  entries_total: Count,
+  exports: z.array(z.object({
+    export_id: z.string().min(1),
+    profile_id: z.string().min(1),
+    created_at: z.string().min(1),
+    artifacts: z.array(z.string())
+  }))
+});
+export type RunViewInfo = z.infer<typeof RunView>;
+
+/** Darwin Core Archive with EML written by the Engine (export-dwca). */
+export const DwcaExport = z.object({
+  export_id: z.string().min(1),
+  source_run_id: z.string().min(1),
+  format: z.literal('dwca'),
+  archive_path: z.string().min(1),
+  archive_sha256: Sha256,
+  dataset_metadata_revision_sha256: Sha256,
+  tables: z.array(z.object({ row_type: z.string().min(1), file: z.string().min(1), rows: Count })),
+  eml_schema_validated: z.literal(true),
+  meta_xml_schema_validated: z.literal(true)
+});
+export type DwcaExportInfo = z.infer<typeof DwcaExport>;

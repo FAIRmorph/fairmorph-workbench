@@ -9,13 +9,14 @@ on:
       - 'src/lib/engine-protocol*'
       - 'src/routes/+page.svelte'
       - 'scripts/test-project-setup.mjs'
+      - 'scripts/test-run-export.mjs'
       - '.github/workflows/project-setup-integration.yml'
       - 'ENGINE_REVISION'
   workflow_dispatch:
 
 jobs:
   project-setup-integration:
-    name: Engine setup integration (synthetic data, no RUN)
+    name: Engine CLI integration (synthetic data)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Workbench
@@ -47,3 +48,8 @@ jobs:
         env:
           FAIRMORPH_ENGINE_PYTHON: python
         run: node scripts/test-project-setup.mjs
+      - name: Exercise RUN view and Darwin Core Archive export against synthetic source files
+        working-directory: workbench
+        env:
+          FAIRMORPH_ENGINE_PYTHON: python
+        run: node scripts/test-run-export.mjs

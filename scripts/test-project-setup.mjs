@@ -1,6 +1,6 @@
 /**
  * Data-independent Engine CLI integration test for the Workbench setup sequence.
- * Uses synthetic inputs only. Never executes a scientific RUN.
+ * Uses synthetic inputs only. Executes no RUN; see test-run-export.mjs for RUN and export.
  * Run with: node scripts/test-project-setup.mjs (Engine installed in Python).
  */
 import assert from 'node:assert/strict';
