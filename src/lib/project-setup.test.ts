@@ -1,79 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canInitializeProject, importsReady, resourceBindingsComplete,
-  runButtonReady, sourceFileName, type SourceFile
+  bindingsByRole, canCreateProject, inputsChosen, projectFolderName, projectTarget, sourceFileName
 } from './project-setup';
 
-const raw: SourceFile = {
-  path: '/tmp/raw/events.csv', role: '', imported: false, checksum: '', resourceId: ''
-};
-const importedEvents: SourceFile = {
-  ...raw, role: 'events', imported: true, checksum: 'a'.repeat(64),
-  resourceId: 'resource-events-aaa'
-};
-const importedCounts: SourceFile = {
-  ...raw, path: '/tmp/raw/counts.csv', role: 'counts', imported: true,
-  checksum: 'b'.repeat(64), resourceId: 'resource-counts-bbb'
-};
+const inputs = [
+  { name: 'events', format: 'csv' as const },
+  { name: 'counts', format: 'csv' as const }
+];
+const resource = (role: string, c: string) => ({
+  resource_id: `resource-${role}-${c.repeat(64)}`, original_name: `${role}.csv`, role, sha256: c.repeat(64)
+});
 
-describe('Svelte project setup readiness', () => {
-  it('requires explicit project name, parent, and a safe new leaf', () => {
-    expect(canInitializeProject(' Survey ', '/tmp', 'survey.fairmorph')).toBe(true);
-    for (const folder of ['', '.', '..', '../outside', 'other/nested', 'other\\nested']) {
-      expect(canInitializeProject('Survey', '/tmp', folder)).toBe(false);
-    }
-    expect(canInitializeProject('', '/tmp', 'survey.fairmorph')).toBe(false);
-    expect(canInitializeProject('Survey', '', 'survey.fairmorph')).toBe(false);
+describe('project setup', () => {
+  it('derives a safe folder name from the project name', () => {
+    expect(projectFolderName(' Seal census 2026 ')).toBe('Seal-census-2026');
+    expect(projectFolderName('../outside')).toBe('outside');
+    expect(projectFolderName('a/b\\c')).toBe('a-b-c');
+    for (const name of ['', '   ', '..', '.', '///']) expect(projectFolderName(name)).toBe('');
   });
 
-  it('never guesses source roles and requires all pending sources to be explicitly typed', () => {
-    expect(importsReady([])).toBe(false);
-    expect(importsReady([raw])).toBe(false);
-    expect(importsReady([{ ...raw, role: 'events' }])).toBe(true);
-    expect(importsReady([{ ...raw, role: 'counts' }, raw])).toBe(false);
-    expect(importsReady([importedEvents, raw])).toBe(false);
-    expect(importsReady([importedEvents, importedCounts])).toBe(false);
+  it('places the project folder inside the chosen location', () => {
+    expect(projectTarget('/home/me/', 'Seals')).toBe('/home/me/Seals');
+    expect(projectTarget('C:\\Users\\me', 'Seals')).toBe('C:\\Users\\me\\Seals');
+    expect(projectTarget('', 'Seals')).toBe('');
+    expect(projectTarget('/home/me', '..')).toBe('');
   });
 
-  it('supports retrying the non-imported remainder after a partial failure', () => {
-    const remaining: SourceFile = { ...raw, path: '/tmp/raw/counts.csv', role: 'counts' };
-    expect(importsReady([importedEvents, remaining])).toBe(true);
-    expect(importsReady([importedEvents, { ...remaining, role: '' }])).toBe(false);
+  it('requires a name, a location and one original file per rule file input', () => {
+    const files = { events: '/raw/events.csv', counts: '/raw/counts.csv' };
+    expect(inputsChosen(inputs, files)).toBe(true);
+    expect(canCreateProject('Seals', '/home/me', inputs, files)).toBe(true);
+    expect(canCreateProject('Seals', '/home/me', inputs, { events: '/raw/events.csv' })).toBe(false);
+    expect(canCreateProject('Seals', '/home/me', undefined, files)).toBe(false);
+    expect(canCreateProject('', '/home/me', inputs, files)).toBe(false);
   });
 
-  it('requires every rule file resource slot to match an actually imported resource', () => {
-    const inputs = [
-      { name: 'observations', format: 'csv' as const },
-      { name: 'visits', format: 'csv' as const }
-    ];
-    const formats = { observations: 'csv' as const, visits: 'csv' as const };
-    const selected = {
-      observations: importedCounts.resourceId,
-      visits: importedEvents.resourceId
-    };
-    expect(resourceBindingsComplete(inputs, [importedEvents, importedCounts], selected, formats)).toBe(true);
-    expect(resourceBindingsComplete(inputs, [importedEvents], selected, formats)).toBe(false);
-    expect(resourceBindingsComplete(inputs, [importedEvents, importedCounts],
-      { observations: selected.observations, visits: '' }, formats)).toBe(false);
-    expect(resourceBindingsComplete(inputs, [importedEvents, importedCounts],
-      selected, { observations: 'csv' })).toBe(false);
-    expect(resourceBindingsComplete([], [importedEvents], selected, formats)).toBe(false);
-    expect(resourceBindingsComplete(undefined, [importedEvents], selected, formats)).toBe(false);
+  it('connects inputs only to the one imported original of the same role', () => {
+    const result = bindingsByRole(inputs, [resource('events', 'a'), resource('counts', 'b')]);
+    expect(result.missing).toEqual([]);
+    expect(result.bindings).toEqual([
+      { slot: 'events', resource_id: `resource-events-${'a'.repeat(64)}`, format: 'csv' },
+      { slot: 'counts', resource_id: `resource-counts-${'b'.repeat(64)}`, format: 'csv' }
+    ]);
+    const ambiguous = bindingsByRole(inputs, [resource('events', 'a'), resource('counts', 'b'), resource('counts', 'c')]);
+    expect(ambiguous.missing).toEqual(['counts']);
+    expect(bindingsByRole(inputs, []).missing).toEqual(['events', 'counts']);
   });
 
-  it('keeps RUN disabled until the current project has an explicitly selected rule file', () => {
-    const project = '/tmp/study.fairmorph';
-    const sha = 'a'.repeat(64);
-    expect(runButtonReady(project, project, '')).toBe(false);
-    expect(runButtonReady(project, project, 'invalid')).toBe(false);
-    expect(runButtonReady(project, project, sha)).toBe(true);
-    expect(runButtonReady('/tmp/another.fairmorph', project, sha)).toBe(false);
-    expect(runButtonReady(project, '', sha)).toBe(false);
-    expect(runButtonReady(project, project, 'A'.repeat(64))).toBe(false);
-  });
-
-  it('extracts filenames from Windows and POSIX paths without touching input bytes', () => {
-    expect(sourceFileName('C:\\surveys\\counts.csv')).toBe('counts.csv');
-    expect(sourceFileName('/mnt/surveys/events.csv')).toBe('events.csv');
+  it('shows file names without their folders', () => {
+    expect(sourceFileName('/raw/counts.csv')).toBe('counts.csv');
+    expect(sourceFileName('C:\\raw\\counts.csv')).toBe('counts.csv');
   });
 });

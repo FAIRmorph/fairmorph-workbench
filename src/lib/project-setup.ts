@@ -1,50 +1,55 @@
-/** Pure setup-state rules shared by Svelte and Vitest. No scientific inference. */
-export type SourceRole = '' | 'events' | 'counts';
-export type SourceFile = {
-  path: string;
-  role: SourceRole;
-  imported: boolean;
-  checksum: string;
-  resourceId: string;
-};
-export type ResourceInput = { name: string; format: 'csv' | 'parquet' };
+/** Pure project setup rules shared by Svelte and Vitest. No scientific inference. */
+import type { ProjectResource } from './engine-protocol';
+
+export type RuleInput = { name: string; format: 'csv' | 'parquet' };
+export type ResourceBinding = { slot: string; resource_id: string; format: 'csv' | 'parquet' };
 
 export function sourceFileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
-export function canInitializeProject(name: string, parent: string, folder: string): boolean {
-  const leaf = folder.trim();
-  return !!name.trim() && !!parent.trim() && !!leaf
-    && leaf !== '.' && leaf !== '..'
-    && !/[\\/]/.test(leaf);
+/** A safe folder name derived from the project name; empty when nothing usable is left. */
+export function projectFolderName(name: string): string {
+  const folder = name.trim().replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+  return folder === '.' || folder === '..' ? '' : folder;
 }
 
-export function importsReady(files: SourceFile[]): boolean {
-  const pending = files.filter(file => !file.imported);
-  return pending.length > 0 && pending.every(file => file.role === 'events' || file.role === 'counts');
+/** The new project folder inside the chosen location, using the location's separator. */
+export function projectTarget(parent: string, name: string): string {
+  const folder = projectFolderName(name);
+  const base = parent.trim().replace(/[\\/]+$/, '');
+  if (!base || !folder) return '';
+  const separator = base.includes('\\') && !base.includes('/') ? '\\' : '/';
+  return base + separator + folder;
 }
 
-export function resourceBindingsComplete(
-  inputs: ResourceInput[] | undefined,
-  files: Pick<SourceFile, 'resourceId' | 'imported'>[],
-  bindings: Record<string, string>,
-  formats: Record<string, 'csv' | 'parquet'>
+/** Every rule file input has a chosen original file. */
+export function inputsChosen(inputs: RuleInput[] | undefined, files: Record<string, string>): boolean {
+  return !!inputs?.length && inputs.every(input => !!files[input.name]?.trim());
+}
+
+export function canCreateProject(
+  name: string, parent: string, inputs: RuleInput[] | undefined, files: Record<string, string>
 ): boolean {
-  return !!inputs?.length && inputs.every(input => {
-    const id = bindings[input.name];
-    const resource = files.find(file => file.resourceId === id && file.imported);
-    return !!resource && (formats[input.name] === 'csv' || formats[input.name] === 'parquet');
-  });
+  return !!projectTarget(parent, name) && inputsChosen(inputs, files);
 }
 
-/** UI gate only. The Engine separately validates RUN eligibility at execution. */
-export function runButtonReady(
-  currentProject: string,
-  setupProject: string,
-  selectedRulesSha: string
-): boolean {
-  return !!setupProject
-    && currentProject.trim() === setupProject
-    && /^[0-9a-f]{64}$/.test(selectedRulesSha);
+/**
+ * Connect each rule file input to the imported original of the same role. Roles are
+ * the input names the file was imported for, so nothing is guessed.
+ */
+export function bindingsByRole(
+  inputs: RuleInput[], resources: ProjectResource[]
+): { bindings: ResourceBinding[]; missing: string[] } {
+  const bindings: ResourceBinding[] = [];
+  const missing: string[] = [];
+  for (const input of inputs) {
+    const matches = resources.filter(resource => resource.role === input.name);
+    if (matches.length === 1) {
+      bindings.push({ slot: input.name, resource_id: matches[0].resource_id, format: input.format });
+    } else {
+      missing.push(input.name);
+    }
+  }
+  return { bindings, missing };
 }

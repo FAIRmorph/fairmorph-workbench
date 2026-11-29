@@ -95,7 +95,12 @@ export const CreatedProject = z.object({
   project_id: z.string().uuid(),
   project_path: z.string().min(1)
 });
-export const ExistingProjectResources = z.object({
+/** A project as the Workbench opens it: name, selected rule file and imported originals. */
+export const OpenedProject = z.object({
+  project_path: z.string().min(1),
+  project_id: z.string().min(1),
+  name: z.string().min(1),
+  active_rules_sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
   resources: z.array(z.object({
     resource_id: z.string().min(1),
     original_name: z.string().min(1),
@@ -103,7 +108,8 @@ export const ExistingProjectResources = z.object({
     sha256: z.string().regex(/^[0-9a-f]{64}$/)
   }))
 });
-export type ExistingProjectResource = z.infer<typeof ExistingProjectResources>['resources'][number];
+export type OpenedProjectInfo = z.infer<typeof OpenedProject>;
+export type ProjectResource = OpenedProjectInfo['resources'][number];
 
 export const ImportedResource = z.object({
   resource_id: z.string().min(1),
@@ -156,10 +162,53 @@ export const RulesApproval = z.object({
     confirmation: Confirmation
   }))
 });
+/** One field definition of a rule file: Table Schema plus the `fairmorph` extension. */
+export const RuleField = z.object({
+  resource: z.string().min(1),
+  name: z.string().min(1),
+  type: z.string().optional(),
+  description: z.string().optional(),
+  missingValues: z.array(z.string()).optional(),
+  constraints: z.record(z.string(), z.unknown()).optional(),
+  fairmorph: z.object({
+    status: z.enum(['defined', 'unresolved']),
+    counting_unit: z.string().optional(),
+    zero_meaning: z.string().optional(),
+    missing_meanings: z.record(z.string(), z.string()).optional(),
+    conversions: z.record(z.string(), z.object({ value: z.number(), meaning: z.string() }).passthrough()).optional(),
+    basis: z.string().optional(),
+    suggestion: z.object({ origin: z.string() }).passthrough().optional()
+  }).passthrough()
+}).passthrough();
+export type RuleFieldInfo = z.infer<typeof RuleField>;
+const DwcaTable = z.object({
+  row_type: z.string().min(1),
+  table: z.string().min(1),
+  terms: z.record(z.string(), z.unknown())
+}).passthrough();
+/** A registered rule file (`fairmorph.rules/1`) as show-rules returns it. */
+export const RuleFile = z.object({
+  schema_version: z.literal('fairmorph.rules/1'),
+  title: z.string().optional(),
+  parent_sha256: Sha256.nullable().optional(),
+  fields: z.array(RuleField),
+  steps: z.array(z.object({
+    id: z.string().min(1),
+    operator: z.string().min(1),
+    purpose: z.string().optional(),
+    uses: z.array(z.string()).optional()
+  }).passthrough()),
+  outputs: z.array(z.string()),
+  mappings: z.object({
+    dwca: z.object({ core: DwcaTable, extensions: z.array(DwcaTable).optional() }).passthrough().optional()
+  }).passthrough().optional()
+}).passthrough();
+export type RuleFileInfo = z.infer<typeof RuleFile>;
 export const RulesStatus = z.object({
-  rules: z.object({ schema_version: z.literal('fairmorph.rules/1') }).passthrough(),
+  rules: RuleFile,
   approval: RulesApproval
 });
+export type RulesStatusInfo = z.infer<typeof RulesStatus>;
 export type RulesApprovalInfo = z.infer<typeof RulesApproval>;
 
 /** Engine facts about a field's source column (inspect-field); no suggested answer. */
@@ -195,16 +244,6 @@ export function engineErrorCode(message: string): string | null {
   const match = /^(?:Error: )?([a-z_]+): /.exec(message);
   return match ? match[1] : null;
 }
-
-/** Engine verify-project result; integrity verification is not scientific validation. */
-export const ProjectVerification = z.object({
-  project_path: z.string().min(1),
-  source_objects: z.number().int().nonnegative(),
-  completed_runs: z.number().int().nonnegative(),
-  exports: z.number().int().nonnegative(),
-  status: z.literal('verified')
-});
-export type ProjectVerificationResult = z.infer<typeof ProjectVerification>;
 
 const AuditValue = z.object({
   type: z.enum(['missing', 'boolean', 'integer', 'number', 'date', 'string']),

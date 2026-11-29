@@ -1,0 +1,57 @@
+<script lang="ts">
+  import { when } from '$lib/format';
+  import { t } from '$lib/i18n';
+  import { fieldAnswerLines, fieldKey } from '$lib/rule-file';
+  import { shortRevision } from '$lib/run-report';
+  import { workbench as wb } from '$lib/workbench.svelte';
+  import Badge from './Badge.svelte';
+  import FieldQuestion from './FieldQuestion.svelte';
+
+  let fields = $derived(wb.questions.map(key => ({
+    key,
+    status: wb.approval?.fields.find(field => field.key === key),
+    definition: wb.rules?.fields.find(field => fieldKey(field) === key)
+  })));
+</script>
+
+<section aria-labelledby="questions-title">
+  <h2 id="questions-title">{t.questions.heading} <Badge label="real" /></h2>
+  <p class="note">{t.questions.text}</p>
+  {#if !fields.length}
+    <p>{t.questions.none}</p>
+  {/if}
+  {#each fields as item (item.key)}
+    {@const status = item.status}
+    <article class="field" aria-labelledby="field-{item.key}">
+      <header>
+        <h3 id="field-{item.key}"><code>{item.key}</code></h3>
+        {#if status?.status === 'unresolved'}
+          <span class="state open">{t.questions.open}</span>
+        {:else if status?.confirmation}
+          <span class="state done">{t.questions.answered(status.confirmation.confirmed_by, when(status.confirmation.confirmed_at))}</span>
+        {:else}
+          <span class="state open">{t.questions.unconfirmed}</span>
+        {/if}
+      </header>
+      {#if status?.status === 'defined' && item.definition}
+        <p class="note">{t.questions.current} · {t.result.answerRevision(shortRevision(status.revision))}</p>
+        <ul>{#each fieldAnswerLines(item.definition) as line}<li>{line}</li>{/each}</ul>
+      {/if}
+      {#if wb.openQuestion === item.key}
+        <FieldQuestion field={item.key} />
+      {:else}
+        <button class:primary={status?.status === 'unresolved'} onclick={() => (wb.openQuestion = item.key)} disabled={!!wb.busy}>
+          {status?.status === 'unresolved' ? t.questions.answer : t.questions.change}</button>
+      {/if}
+    </article>
+  {/each}
+</section>
+
+<style>
+  .field { border-top: 1px solid #e2e8f0; padding-top: .75rem; margin-top: .75rem; }
+  header { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+  header h3 { margin: 0; }
+  .state { font-size: .85rem; }
+  .open { color: #9a3412; }
+  .done { color: #166534; }
+</style>

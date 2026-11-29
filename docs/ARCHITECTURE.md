@@ -9,9 +9,9 @@ User
   |
   v
 Svelte Workbench UI
-  |  (explicit source selection, project setup, template input bindings,
-  |   dataset metadata draft and explicit confirmation, RUN and verify actions,
-  |   result and audit view, Darwin Core Archive export and save dialog)
+  |  (the demonstrator path as steps: project and data, questions about open
+  |   fields, approval of the prepared decisions, RUN, result and audit view,
+  |   dataset description, Darwin Core Archive export, changed answer and RUN list)
   v
 Tauri/Rust allowlisted commands
   |  project and path checks; native file dialogs;
@@ -20,39 +20,34 @@ Tauri/Rust allowlisted commands
 FAIRmorph Engine (separate local Python package)
   |  immutable original object import and hashes; SQLite catalog;
   |  registered immutable rule file and metadata revisions;
-  |  confirmation checks; RUN/2 Parquet + manifests; verification
+  |  confirmation checks; RUN/2 Parquet + manifests; RUN verification
   v
 Local FAIRmorph project directory
 ```
 
 **Authority is separated:** The Workbench may create or update **editable** draft files and request Engine operations, but must not edit immutable registered source objects, approved revision payloads, registered rule files, completed RUNs or Engine SQLite decisions directly. Field definitions and steps are read from project files by the Engine—not injected via UI CLI arguments. The only value the Workbench passes is the name of the confirming person.
 
-The current interface uses a **bounded set of Engine commands**: `handshake`, `init-project`, `import-resource`, `register-rules`, `show-rules`, `confirm-rules`, `inspect-field`, `revise-field`, `select-rules`, `run`, `show-run`, `export-dwca`, `verify-project`, `show-dataset-metadata`, `stage-dataset-metadata`, `approve-dataset-metadata`. The Rust bridge validates the command, project path and returned NDJSON; it is not an arbitrary shell-command executor.
+The current interface uses a **bounded set of Engine commands**: `handshake`, `init-project`, `import-resource`, `register-rules`, `show-rules`, `confirm-rules`, `inspect-field`, `revise-field`, `select-rules`, `run`, `show-run`, `list-runs`, `export-dwca`, `show-dataset-metadata`, `stage-dataset-metadata`, `approve-dataset-metadata`. The Rust bridge validates the command, project path and returned NDJSON; it is not an arbitrary shell-command executor.
 
 ## 2. Implemented project lifecycle
 
 | User action | Workbench writes or asks | Engine responsibility |
 | --- | --- | --- |
-| Create project | Explicit name, new path | Creates `project.json`, SQLite catalog and project structure |
-| Import file | Explicit selected path and technical role | Registers source resource identity, stores original bytes and SHA-256 |
-| Open existing project | Project folder with `project.json` | Current project resources are read from Engine-created import manifests |
-| Select rule file template | Existing `fairmorph.rules/1` JSON with `resources`, `fields`, `steps`, `outputs` and optional `mappings` | Template is not executed; resource slots are explicitly bound |
-| Save rule file draft | `configurations/drafts/rules.json` | No immutable revision or RUN yet |
-| Register rule file | Calls Engine with draft path | Validates and stores the rule file content-addressed; nothing is confirmed |
-| Show confirmation status | Calls Engine with returned SHA | Reports the rule set and every field revision with its confirmation |
-| Confirm as a whole | Calls Engine with SHA and the confirming person's name | Records confirmations of the rule set and every defined field; open (`unresolved`) fields stay unconfirmed |
-| Answer the questions about a field | Reads facts via `inspect-field`; writes the answers as one field definition to `configurations/drafts/field-answer.json` and calls `revise-field` | Reports cells, empty cells, zeros and samples without a suggestion; writes a new rule file revision with `parent_sha256`; the changed field is unconfirmed. "None present" for empty cells becomes `fairmorph.conversions` (`""` → `0`) |
-| Confirm one field | Calls Engine with SHA, field key and the confirming person's name | Records the confirmation of that field revision |
-| Select rule file | Calls Engine with SHA | Pins the active rule file in `project.json` |
-| Run/verify | Calls Engine with project path | Stops with `approval_required` while the rule set or a used field is unconfirmed; otherwise executes the selected rule file, persists verified artifacts and the value audit; verifies project |
-| List RUNs | Calls Engine `list-runs` with the project path | Lists every RUN with its rule file, rule set revision, field revisions and counts; checks artefact checksums |
-| Show the RUN | Calls Engine `show-run` with the new or a listed RUN ID | Verifies the RUN and returns its confirmations, counts per field and step, and the audit entries with source file, row and column; the Workbench restates them in plain words |
-| Export Darwin Core Archive | Calls Engine `export-dwca` with the RUN ID | Builds `exports/<export-id>/package/dwca.zip` with `meta.xml` and `eml.xml` from the RUN, the rule file's `mappings.dwca` and the approved dataset metadata |
-| Save archive | Native save dialog; copies `dwca.zip` to a place outside the project | – |
-| Save dataset metadata | `configurations/drafts/dataset-metadata.json` (title, abstract, licence, creator, contact) | Stages a **separate** immutable metadata revision when requested |
-| Confirm dataset metadata | `configurations/drafts/dataset-metadata-approval.json` | Verifies the exact SHA/parent/reviewer and records approval |
+| Create project | Name, new folder in the chosen location, a prepared rule file and one original per rule file input | `init-project` creates `project.json`, the SQLite catalog and the project structure; `import-resource` stores each original unchanged with its SHA-256, using the input name as its technical role |
+| | Binds each input of the rule file to the imported original and writes `configurations/drafts/rules.json`; then calls `register-rules` and `select-rules` | Validates and stores the rule file content-addressed and pins it in `project.json`; nothing is confirmed |
+| Open project | Project folder with `project.json`; reads its name, the selected rule file and the Engine-created import manifests, then asks the Engine for the rest | `show-rules` (and, for the questions, the predecessors named by `parent_sha256`), `show-dataset-metadata`, `list-runs`, `show-run` of the latest RUN |
+| Project without a rule file | A prepared rule file; inputs bound to the imported originals of the same role | As above: register and select |
+| Answer the questions about a field | Reads facts via `inspect-field`; writes the answers as one field definition to `configurations/drafts/field-answer.json`; calls `revise-field`, `confirm-rules` for that field with the person's name and `select-rules` | Reports cells, empty cells, zeros and samples without a suggestion; writes a new rule file revision with `parent_sha256`; records the confirmation of that field revision; other confirmations carry over. "None present" for empty cells becomes `fairmorph.conversions` (`""` → `0`) |
+| Approve as a whole | Calls `confirm-rules` with the selected revision and the person's name | Records confirmations of the rule set and every defined field; open (`unresolved`) fields stay unconfirmed |
+| Run | Calls `run` with the project path | Stops with `approval_required` while the rule set or a used field is unconfirmed; otherwise executes the selected rule file and persists verified artefacts and the value audit |
+| Result and audit | Calls `show-run` with the RUN ID | Verifies the RUN and returns its confirmations, counts per field and step, and the audit entries with source file, row and column; the Workbench restates them in plain words |
+| Dataset description | Writes `configurations/drafts/dataset-metadata.json` (title, abstract, licence, creator, contact) and the approval decision; calls `stage-dataset-metadata` and `approve-dataset-metadata` with the person's name | Stages an immutable metadata revision, verifies the exact SHA/parent/reviewer and records the approval |
+| Export Darwin Core Archive | Calls `export-dwca` with the RUN ID; native save dialog copies `dwca.zip` outside the project | Builds `exports/<export-id>/package/dwca.zip` with `meta.xml` and `eml.xml` from the RUN, the rule file's `mappings.dwca` and the approved dataset description |
+| Change the answer and compare | As for the questions; calls `list-runs` | Lists every RUN with its rule file, rule set revision, field revisions and counts; checks artefact checksums |
 
-**No automatic RUN and no automatic confirmation:** Importing, editing, registering or selecting a rule file does not start execution, and registering it confirms nothing. The RUN action is explicit; the Engine refuses it with `code: approval_required` and names what is unconfirmed until a person has confirmed the rule set and every field a step uses. The Workbench shows this message and the current confirmation status.
+Registering and selecting rule file revisions are technical steps the Workbench performs without a separate button. Every confirmation is a separate, explicit action of a named person.
+
+**No automatic RUN and no automatic confirmation:** Importing, editing, registering or selecting a rule file does not start execution, and registering it confirms nothing. The RUN action is explicit; the Engine refuses it with `code: approval_required` and names what is unconfirmed until a person has confirmed the rule set and every field a step uses. The Workbench explains this message, refreshes the confirmation status and links to the questions and the prepared decisions.
 
 **No automatic approval:** Editing dataset metadata or saving a draft is not equivalent to approving it. A separate project-local decision and Engine validation are required. An export uses the revision approved at export time and records it. Earlier RUNs remain unchanged.
 
@@ -70,15 +65,14 @@ These restrictions are important: Workbench provides user interaction, while the
 
 ## 4. Concrete example and expected artifacts
 
-The [user guide](USER-GUIDE.md) imports a two-row `events.csv` and a two-row `counts.csv`. The rule file template defines the `date` field of the events resource and a `table.select/1` step that uses it; it binds to the imported events resource.
+The [user guide](USER-GUIDE.md) imports a two-row `events.csv` and a three-row `counts.csv`. The prepared rule file defines the `date` field of the events, leaves the `count` field open and has one `table.select/1` step per input.
 
 Expected:
 
 - New Engine project with **two original, unchanged source resources**, each identified by an Engine SHA-256.
-- New content-addressed rule file SHA-256, an explicit confirmation with the person's name and explicit project selection.
+- A content-addressed rule file selected in the project; a RUN refused with `approval_required` until `count` is answered and confirmed and the rule set is approved.
 - **No RUN** before clicking the RUN action.
-- One executed RUN with `selected_events` containing exactly **two** rows and `id`, `date` columns.
-- A `verified` project response after explicit integrity verification.
+- One executed RUN with `selected_events` (two rows) and `selected_counts` (three rows) and no changed value; after the answer "None present" a second RUN with exactly one changed cell (`counts.csv`, row 4, column `count`), while the first RUN stays unchanged.
 - If the dataset metadata editor is used: draft JSON, registered immutable revision, and separate approval decision. `eml.xml` exists only inside an exported archive.
 
 The Workbench does not implement scientific mapping of the `counts` resource merely because it was imported. A technical role named `counts` is **not** an `Occurrence`, `MeasurementOrFact` or population estimate.
@@ -100,11 +94,11 @@ For scientific input, [fairmorph-validations](https://github.com/FAIRmorph/fairm
 
 ## 6. Current limits and future UI scope
 
-The Workbench currently offers a bounded setup, confirmation of a prepared rule file as a whole, RUN execution with a result and audit view, project verification, a dataset metadata editor and the export of a Darwin Core Archive with EML. The questions about a field are shown only for a field used by a step of a prepared rule file; there is **no** guided dialog for arbitrary fields yet, no list of earlier RUNs, no filtering or paging of large audits, no mapping preview, no Data Package export in the app and no AI runtime.
+The Workbench follows the demonstrator path of the specification: a project from a prepared rule file, the questions about the fields that rule file leaves open, approval of the prepared decisions as a whole, RUN, result and audit view, dataset description, the export of a Darwin Core Archive with EML, and a changed answer with the list of RUNs. There is **no** guided dialog for arbitrary fields yet, no example bundled with the application, no filtering or paging of large audits, no mapping preview, no Data Package export in the app and no AI runtime.
 
 The guided dialog must write field answers through the Engine as new rule file revisions and use the Engine's confirmations. The UI must not introduce separate scientific approval systems, silently infer species/counting meanings, or claim publisher review.
 
-The current Svelte UI contains **German labels and messages**. English documentation records the actual behavior and gives matching control names; translating the UI itself would be a separate application change.
+All interface texts are English and live in one catalog (`src/lib/i18n/en.ts`), so a translation is one file of the same shape.
 
 ## See also
 

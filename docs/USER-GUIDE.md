@@ -2,7 +2,7 @@
 
 This guide is for people who want to **operate the currently implemented desktop proof of concept** without knowing its development history. Workbench controls a separately installed local FAIRmorph Engine. Scientific interpretation and data publication are **not** automated by the UI.
 
-**Coverage:** Create/open a project, import two sample CSVs, register, confirm and select a prepared rule file, run it explicitly, read the result in plain words and the audit, verify the project, confirm dataset metadata and save a Darwin Core Archive with EML.
+**Coverage:** Create or open a project with a prepared rule file and two sample CSVs, answer the questions about one open field, approve the prepared decisions, run, read the result in plain words and the audit, describe the dataset and save a Darwin Core Archive with EML, then change the answer and compare both runs.
 
 ## 1. Install and start
 
@@ -47,11 +47,25 @@ On Windows PowerShell use `$env:FAIRMORPH_ENGINE_PYTHON = 'C:\path\fairmorph-eng
 
 The **development** launcher resolves a sibling Engine interpreter or `FAIRMORPH_ENGINE_PYTHON`. A **release build** looks for an Engine executable bundled in the Tauri `engine/` resources; completing a development run does **not** imply a distributable installer has been validated.
 
-The Workbench opens with a **Connection** section (currently labelled `Engine-Verbindung`). Click **Check Connection** (`Verbindung prüfen`). A successful handshake confirms that the local Engine process can be launched; it does not confirm the scientific validity of any dataset.
+The Workbench checks the Engine when it starts; the header shows the Engine version, or a message if the Engine cannot be started. A successful check confirms that the local Engine process can be launched; it does not confirm the scientific validity of any dataset.
 
-## 2. Create a project and import unchanged source files
+## 2. The steps
 
-Create two UTF-8 CSVs on disk **outside** the intended new project folder.
+On the start page, enter **Your name** once. It is recorded with every confirmation you give in this session. Then open an existing project or create a new one. With a project open, the left side lists the steps of the path; each step is labelled *Real* (runs for real), *Prepared* (prepared once for the example, reviewed and approved by you) or *Partial*, and a placeholder is labelled *Planned*. A step stays unavailable until what it needs exists. **Open or create another project** returns to the start page.
+
+| Step | What you do |
+| --- | --- |
+| 1 Project and data | Check the imported originals and the rule file |
+| 2 Answer the questions | Answer what an open field means and confirm the answer |
+| 3 Approve the prepared decisions | Review all other decisions and approve them as a whole |
+| 4 Run | Start the run |
+| 5 Result and audit | Read the result in plain words and the audit |
+| 6 Export | Describe the dataset, then create and save a Darwin Core Archive |
+| 7 Change the answer | Change the answer, run again and compare the runs |
+
+## 3. Create a project
+
+Create two UTF-8 CSVs and a rule file on disk **outside** the intended project folder.
 
 **`events.csv`**
 
@@ -64,38 +78,21 @@ id,date
 **`counts.csv`**
 
 ```csv
-id,count
-1,0
-2,4
+id,event_id,count
+1,1,0
+2,1,4
+3,2,
 ```
 
-In **New Project / Setup** (currently `Neues Projekt · Einrichtung`):
-
-1. Enter a **project name**, e.g. `Synthetic Survey`.
-2. Select an **existing parent folder** using the folder dialog, or provide an absolute directory.
-3. Enter a **new, nonexistent child folder** name, e.g. `synthetic.fairmorph`.
-4. Click **Create Project** (`Projekt anlegen`). The Engine creates `project.json`, the SQLite catalog and project subdirectories.
-5. Use **Choose Files** (`Dateien auswählen`) to add both CSVs. For each file, choose its **technical resource role**: `events` for `events.csv` and `counts` for `counts.csv`. The UI does **not** guess roles, and import is disabled until all pending files have an explicit role.
-6. Choose **Import Original Files** (`Originaldateien importieren`).
-
-**Expected result:** Two imported resources, each with a real Engine `resource_id` and SHA-256. The two original CSVs are **unchanged** and are stored as immutable content-addressed objects inside the project. There is **no RUN yet**, and **no scientific mapping, biological entity or metadata approval** has been inferred.
-
-For an already created FAIRmorph project, select its existing folder under **Project** (`Projekt`) or provide the path, then use **Load Project Resources** (`Projektressourcen laden`) when necessary. Existing projects must contain a valid `project.json`; selecting a source directory is not the same as selecting a FAIRmorph project.
-
-## 3. Configure and confirm a rule file
-
-A rule file (`fairmorph.rules/1`) holds the field definitions and the declarative steps a RUN depends on. The current Workbench does **not** write field definitions; it uses a prepared rule file **template**, binds its resources to imported files and lets you confirm it. It preserves the template's field definitions and steps.
-
-Save the following as `select-events-rules.json` **outside** the FAIRmorph project (it is a template to pick in a file dialog). It defines the `date` field of the events file, keeps two columns and maps them to Darwin Core:
+A rule file (`fairmorph.rules/1`) holds every decision a run depends on: field definitions, steps and the Darwin Core mapping. In the funded development the Workbench writes it from your answers; for now you start from a prepared one. Save the following as `survey-rules.json`. It defines the `date` field, leaves the `count` field open (`"status": "unresolved"`) and maps the events to Darwin Core:
 
 ```json
 {
   "schema_version": "fairmorph.rules/1",
+  "title": "Synthetic survey",
   "resources": {
-    "events": {
-      "resource_id": "REPLACE_WHEN_SELECTED_IN_UI",
-      "format": "csv"
-    }
+    "events": { "resource_id": "REPLACED_WHEN_THE_PROJECT_IS_CREATED", "format": "csv" },
+    "counts": { "resource_id": "REPLACED_WHEN_THE_PROJECT_IS_CREATED", "format": "csv" }
   },
   "fields": [
     {
@@ -104,6 +101,12 @@ Save the following as `select-events-rules.json` **outside** the FAIRmorph proje
       "type": "date",
       "description": "Date of the survey event.",
       "fairmorph": { "status": "defined" }
+    },
+    {
+      "resource": "counts",
+      "name": "count",
+      "type": "integer",
+      "fairmorph": { "status": "unresolved" }
     }
   ],
   "steps": [
@@ -112,14 +115,21 @@ Save the following as `select-events-rules.json` **outside** the FAIRmorph proje
       "operator": "table.select/1",
       "inputs": ["events"],
       "output": "selected_events",
-      "parameters": {
-        "columns": ["id", "date"]
-      },
+      "parameters": { "columns": ["id", "date"] },
       "purpose": "Keep the event identifier and date.",
       "uses": ["events/date"]
+    },
+    {
+      "id": "select_counts",
+      "operator": "table.select/1",
+      "inputs": ["counts"],
+      "output": "selected_counts",
+      "parameters": { "columns": ["id", "event_id", "count"] },
+      "purpose": "Keep the count identifier, its event and the count.",
+      "uses": ["counts/count"]
     }
   ],
-  "outputs": ["selected_events"],
+  "outputs": ["selected_events", "selected_counts"],
   "mappings": {
     "dwca": {
       "core": {
@@ -133,89 +143,70 @@ Save the following as `select-events-rules.json` **outside** the FAIRmorph proje
 }
 ```
 
-The `mappings` part names which output columns are which Darwin Core terms. It belongs to the rule set and is confirmed with it; the Workbench only uses it for the export.
+Under **New project**:
 
-In **Configure Rule File** (`Regeldatei konfigurieren`):
+1. Enter a **project name**, e.g. `Synthetic survey`, and **choose a location**. The Workbench shows the new project folder, named after the project; an existing folder is never overwritten.
+2. **Choose the rule file**. The Workbench shows how many field definitions and steps it has and asks for one file per input it declares.
+3. Choose `events.csv` for `events` and `counts.csv` for `counts`.
+4. Click **Create project**.
 
-1. Click **Choose Rule File Template (JSON)** (`Regeldatei-Vorlage auswählen (JSON)`) and select the file.
-2. For the declared input `events`, explicitly choose the imported `events.csv` resource and set format to `csv`.
-3. Click **1. Save Draft** (`1. Entwurf speichern`). This writes only the editable project draft `configurations/drafts/rules.json`.
-4. Click **2. Register Rule File** (`2. Regeldatei registrieren`). The Engine validates the rule file, stores it content-addressed and returns a 64-character `rules_sha256`. **Nothing is confirmed yet.** The **Confirmation Status** (`Bestätigungsstatus`) shows the rule set and the field `events/date` as unconfirmed.
-5. Enter your name under **Confirming Person** (`Bestätigende Person`) and click **3. Confirm Rule File as a Whole** (`3. Regeldatei als Ganzes bestätigen`). The Engine records a confirmation with your name and the time for the rule set and every defined field; fields marked `unresolved` cannot be confirmed and stay open.
-6. Click **4. Select Rule File** (`4. Regeldatei auswählen`). The Engine marks the registered rule file as active for the project.
+The Engine creates the project folder, imports both originals **unchanged** (each identified by its SHA-256 checksum), stores the rule file in the project and selects it. Nothing is confirmed and no run is started.
 
-**Expected result:** A registered, confirmed and selected rule file SHA-256 is visible; the template's fields and steps are unchanged and the Engine owns the registered rule file. **No RUN has started simply because a rule file was registered, confirmed or selected.**
+To continue later, use **Open project folder …** and choose the project folder (the one with `project.json`). The imported originals, the current rule file with its confirmations, the dataset description and all runs load automatically.
 
-If you select the rule file without confirming it, the RUN is refused: the Engine reports *approval required* and names the unconfirmed rule set or fields, and the Workbench refreshes the confirmation status.
+## 4. Answer the questions about an open field
 
-### Answer the questions about an open field
+**Answer the questions** lists the fields the rule file left open. A step that uses an open field blocks the run with *approval required*. Click **Answer the questions** next to `counts/count`:
 
-A prepared rule file can leave a field open (`"fairmorph": {"status": "unresolved"}`) when its meaning still has to be decided. Such a field cannot be confirmed, and a step that uses it blocks the RUN with *approval required*. In the confirmation status, click **Answer Questions** (`Fragen beantworten`) next to the field:
+1. The Workbench shows facts from the imported file: here 3 cells, 1 with `0`, 1 empty, and the values found. It offers **no suggested answer**.
+2. Answer what the field holds and what is counted, what `0` means, what an empty cell means, the data type and, for numbers, the limits – for a count, for example, whole numbers with a minimum of 0. For an empty cell choose either **No value recorded – stays missing, not 0** or, for a number field, **None present – read as 0**. The second answer is a recorded conversion. Describe the meaning in your own words in both cases.
+3. Click **Confirm answer as …**. The Engine writes a new rule file revision that names the previous one as its parent, records your confirmation of the answer and selects the new revision. The previous revision stays unchanged; the other confirmations carry over.
 
-1. The Workbench shows facts from the imported file: the number of cells, how many hold `0`, how many are empty, and the most frequent values. It offers **no suggested answer**.
-2. Answer what the field holds and what is counted, what `0` means, what an empty cell means (if there are empty cells), the data type and, for numbers, the limits – for a count, for example, whole numbers with a minimum of 0. For an empty cell choose either **No value recorded** (`Kein Wert erfasst`): it stays missing, not `0`; or, for a numeric field, **None present** (`Keine vorhanden`): it is read as `0`. The second answer is a confirmed conversion; the next RUN converts exactly the empty cells and lists each one in the audit with file, row and column, empty before and `0` after. Describe the meaning in your own words in both cases.
-3. Click **Save Answer as New Revision** (`Antwort als neue Revision speichern`). The Engine writes a new rule file that names the previous one as its parent; the previous rule file is unchanged. The rule set and the other fields keep their confirmations; the answered field is unconfirmed.
-4. Click **Confirm Field** (`Feld bestätigen`) with your name, then **4. Select Rule File** (`4. Regeldatei auswählen`) to make the new revision active.
+Values outside a limit are kept and reported as findings in the audit; values that do not match the data type are rejected and listed with their original text.
 
-Values outside a limit are kept and reported as findings in the RUN's audit; values that do not match the data type are rejected and listed with their original text. **Change Answer** (`Antwort ändern`) repeats the steps for a defined field and produces a further revision. Run again after confirming and selecting it: the new RUN uses the new answer, the earlier RUN stays as it was.
+## 5. Approve the prepared decisions
 
-## 4. Execute and verify a RUN
+**Approve the prepared decisions** (*Prepared*) shows everything else in the rule file as readable answers: the steps with their purpose and the fields they use, every field definition (description, data type and limits, meaning of `0`, missing values, basis) and the Darwin Core mapping. A dashed box marks the guided dialog for every field as *Planned*. Click **Approve as a whole as …**: the Engine records your confirmation of the rule set and of every defined field of this revision. A field that is still open stays unconfirmed; the Workbench names it.
 
-In **Execute RUN/2** (`RUN/2 ausführen`), click **Start RUN** (`RUN starten`) **after** confirming and selecting the rule file. The Workbench passes only the project path to the Engine's `run`; the Engine uses the project's selected rule file and checks its confirmations.
+## 6. Run, result and audit
 
-**Expected output for the two-record example:**
+Under **Run**, the Workbench names the rule file revision and the answer revision it will use. Click **Start run**. The Workbench passes only the project path; the Engine uses the selected rule file and checks the confirmations. While the rule set or a field a step uses is unconfirmed, the Engine refuses with *approval required*; the Workbench explains this and links to the questions and the prepared decisions.
 
-| Output table | Rows | Columns |
-| --- | ---: | --- |
-| `selected_events` | **2** | `id`, `date` |
+**Result and audit** opens after the run:
 
-The UI shows the generated `run_id` and the table summary. Do **not** expect a fixed RUN ID; it is generated at execution time. On disk the Engine stores its completed, checksummed RUN under `runs/<run-id>/`, with a manifest, input/configuration snapshots, output Parquet and audit evidence.
+- **The result in words**: that the run was verified (recomputed from the unchanged originals and the confirmed rule file), the rule file and rule set revision, and for each confirmed field its **answer revision**, who confirmed it and when, how many cells were read, how many zeros were kept as zero, how many cells a confirmed conversion changed, how many missing cells were kept as missing (not as zero), how many values could not be read and how many lie outside the confirmed limits; below that, what each step did and the totals.
+- **Audit**: *Per field* (read, changed, unchanged, rejected, outside limits), *Per step* (records in and out, left out, values changed) and *Entries*, each with kind, rule, file, row, column and the value before and after. Rows count in the original file; the header is row 1. Large audits show the first 1000 entries; filtering and paging are planned.
 
-The Workbench then asks the Engine for the verified RUN and shows two views:
+For the example with the answer "No value recorded" the run keeps 2 events and 3 counts, with 0 changed values: the empty cell stays missing.
 
-- **Result in Words** (`Ergebnis in Worten`): that the RUN was verified, the rule file and rule set revision, and for each confirmed field its **answer revision**, who confirmed it and when, how many cells were read, how many zeros were kept as zero, how many missing cells were kept as missing (not as zero), how many values could not be read and how many lie outside the confirmed limits. Below that, what each step did and the totals. Here: `events/date`, 2 cells read, 0 rejected, 0 outside limits.
-- **Audit** (`Audit`): counts per field (read, changed, unchanged, rejected, outside limits) and per step (records in and out, left out, values changed), and every individual entry with kind, rule, file, row, column and the value before and after. Here there are no entries. Rows count in the original file; the header is row 1. Large audits show the first 1000 entries; filtering and paging are planned.
+## 7. Describe the dataset and export
 
-**RUNs of this Project** (`RUNs dieses Projekts`) lists every RUN, newest first, with its start time, rule file, the counts of changed, rejected and out-of-limit values and – for every field whose answer differs between RUNs – the answer revision and how many cells it converted. **Show** (`Anzeigen`) opens an earlier RUN in the result and audit views. The list appears as soon as an existing project with RUNs is opened.
+**Export** (*Partial*) has two parts.
 
-Click **Verify Project Integrity** (`Projektintegrität prüfen`): the Engine's `verify-project` should report a **verified** project. This confirms specified technical integrity checks only. It is **not** a declaration that the source's biological meaning was confirmed.
+**Dataset description**: title (5–255 characters), optional abstract and licence, the creator's surname (given name, organisation and ORCID optional) and a contact (by default the creator). Click **Confirm description as …**: the Engine records a new revision of the dataset description with your confirmation. Nothing is filled in for you. A changed description becomes a further revision; earlier runs keep the one they used.
 
-## 5. Edit and confirm the dataset metadata
+**Darwin Core Archive with EML**: click **Create and save archive …**. The Engine builds `exports/<export-id>/package/dwca.zip` from the shown run, the `mappings` of its rule file and the confirmed dataset description; then choose where to save a copy. For the example the archive holds `event.csv` with 2 records, `meta.xml` and `eml.xml`; the EML `methods` section names the run, the rule file, the answer revisions with their counts and the steps' purposes. `eml.xml` is validated against the EML 2.2.0 schema and `meta.xml` against the TDWG text schema; the archive is **not** checked against a GBIF profile or the Darwin Core term list.
 
-The dataset metadata describe the dataset in the EML of an export: title, abstract, licence, the creating person and the contact person. A Darwin Core Archive needs at least a creator and a contact. With the project open:
+If an Occurrence table maps `individualCount`, the Engine adds `occurrenceStatus` from the confirmed meaning of zero: `absent` for a count of `0` and `present` above, for counts from fields whose `0` is confirmed as "counted, none found". The Workbench states both numbers after the export.
 
-1. Use **Load Project Metadata** (`Projektmetadaten laden`) to read the currently effective revision, if any.
-2. Enter a title in **Dataset Title** (`Datensatztitel`, about **5–255 characters**), optionally an abstract and a licence, and the creating person's surname (given name, organisation and ORCID are optional). Leave **The creating person is also the contact person** (`Die erstellende Person ist auch die Kontaktperson`) checked or enter a separate contact.
-3. Click **1. Save Draft** (`1. Entwurf speichern`). The Workbench writes an editable project-local draft file.
-4. Click **2. Register Revision** (`2. Revision registrieren`). The Engine validates the draft and returns a content-addressed revision SHA-256. **This is not approval.**
-5. Read that exact staged revision and enter the **actual responsible confirming user identity**; then explicitly confirm/approve it. The Workbench writes a separate approval-decision draft; the Engine validates and records the approval and current revision pointer.
+## 8. Change the answer and compare the runs
 
-A subsequent **new** RUN snapshots the approved revision; an export uses the revision approved at export time and records it. Earlier RUNs retain their original snapshots. The metadata are descriptive, **not** inferred from the data. Confirming them does not approve field definitions, mappings or a publication.
+Under **Change the answer**, click **Change the answer for counts/count** and choose **None present – read as 0** for empty cells. After confirming, start a new run. It converts exactly the one empty cell; the audit lists it with file `counts.csv`, row 4, column `count`, empty before and `0` after. The first run stays unchanged.
 
-## 6. Save a Darwin Core Archive with EML
+**Runs of this project** lists every run, newest first, with its start time, rule file, the answer revision of every field whose answer differs between runs (with how many cells it converted) and the counts of changed, rejected and out-of-limit values. **Show** opens a run in the result and audit view.
 
-Under **Darwin Core Archive with EML** (`Darwin Core Archive mit EML`, marked *Partial*), click **Create Archive** (`Archiv erzeugen`). The Engine builds `exports/<export-id>/package/dwca.zip` from the RUN, the `mappings` of its rule file and the approved dataset metadata. For the example the archive holds `event.csv` with 2 records, `meta.xml` and `eml.xml`; the EML `methods` section names the RUN, the rule file, the answer revision of `events/date` with its counts and the step's purpose. The audit stays in the project.
-
-If an Occurrence table maps `individualCount`, the Engine adds `occurrenceStatus` from the confirmed meaning of zero: `absent` for a count of `0` and `present` above, for counts from fields whose `0` is confirmed as "counted, none found". Counts from other fields get no status; the Workbench states both numbers after the export.
-
-Click **Save Archive …** (`Archiv speichern …`) and choose a place outside the project folder. `eml.xml` is validated against the EML 2.2.0 schema and `meta.xml` against the TDWG text schema; the archive is **not** checked against a GBIF profile or the Darwin Core term list. Without approved dataset metadata with a creator and a contact the Engine refuses the export and names what is missing.
-
-The Engine retains the authoritative immutable revisions and SQLite review records. Manually editing a JSON file or clicking Save does not alter an approved revision.
-
-## 7. What you should see (and what you should not)
+## 9. What you should see (and what you should not)
 
 | Action | Expected visible evidence | What it does **not** establish |
 | --- | --- | --- |
-| Connect | Engine handshake/version information | Data or publication validation |
-| Import | Resource IDs, original file checksums | Semantic field definitions |
-| Register, confirm and select rule file | 64-character registered SHA-256; confirmation status with your name | Successful execution or scientific correctness of the definitions |
-| Execute RUN | Generated RUN ID; `selected_events` with two rows; result in words and audit | Population estimates or domain Entity records |
-| Verify | Engine reports `verified` | Research-author endorsement |
-| Stage dataset metadata | New immutable revision SHA | Approved metadata |
-| Confirm dataset metadata | Explicit approval and current revision | Confirmed field definitions or mappings |
+| Create project | Imported originals with checksums; the rule file revision | Semantic field definitions or confirmations |
+| Confirm an answer | New answer revision with your name and the time | Scientific correctness of the answer |
+| Approve as a whole | The rule set and every defined field approved with your name | Successful execution |
+| Run | Result in words and audit, run verified | Population estimates or domain entity records |
+| Confirm the dataset description | Your confirmation with the time | Confirmed field definitions or mappings |
 | Create and save archive | Export ID, records per table, schema validation of EML and `meta.xml` | Acceptance by GBIF or another portal |
 
-## 8. Run the checks independently
+## 10. Run the checks independently
 
 From the **Workbench** repository:
 
@@ -233,23 +224,18 @@ node scripts/test-project-setup.mjs
 node scripts/test-run-export.mjs
 ```
 
-The Node integration test creates temporary synthetic CSVs, invokes the actual Engine CLI, tests SHA-256 and source immutability, registers a rule file, checks that an unconfirmed rule file is refused with `approval_required`, confirms it as a whole (open fields stay open), answers an open field as a new revision and confirms that field, selects the rule file, and verifies that project setup **does not execute a RUN**. It is **not** a test of the full visual Tauri application or manual native dialogs. CI separately runs Linux frontend/Rust checks, Windows checks, and the pinned Engine setup integration where configured.
+The Node integration tests create temporary synthetic CSVs and invoke the actual Engine CLI: import checksums and source immutability, rule file registration, refusal of an unconfirmed rule file with `approval_required`, confirmation as a whole (open fields stay open), an answer as a new revision with field confirmation, a run with its verified view, the export and a changed answer with a second run. They are **not** a test of the graphical application or native dialogs. CI separately runs Linux frontend/Rust checks, Windows checks and the pinned Engine integration.
 
-For genuine scientific input and full recorded-data checks, see [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). That test exercises the Engine and dataset-specific validation scripts—not the Workbench UI.
+For genuine scientific input and full recorded-data checks, see [FAIRmorph validations](https://github.com/FAIRmorph/fairmorph-validations/blob/main/docs/CS-PHOC-REPRODUCTION-AND-RESULTS.md). That test exercises the Engine and dataset-specific validation scripts – not the Workbench UI.
 
-## 9. Limitations and troubleshooting
+## 11. Limitations and troubleshooting
 
-- **Engine connection fails:** Ensure a compatible Engine is installed into the interpreter identified by `FAIRMORPH_ENGINE_PYTHON` or the expected sibling virtual environment. Start from the Workbench directory.
-- **Create Project disabled:** Provide nonempty name, parent directory and a valid, new folder name. A project folder must not already exist.
-- **Import disabled:** Assign a supported explicit role to every selected pending file.
-- **Cannot configure a rule file:** Select/open a valid project, load imported resources, and pick a valid `fairmorph.rules/1` template (every step with `purpose` and `uses`) with every declared input bound.
-- **RUN disabled:** Register and **select** the rule file in the currently opened project; registration alone does not launch or authorize a RUN.
-- **Approval required:** Confirm the rule file as a whole with your name. A field marked `unresolved` cannot be confirmed; if a step uses it, the rule file needs a new revision with a complete definition.
-- **Metadata approval unavailable:** Load the metadata state, save a draft, stage its actual revision, and provide a responsible user identity. An unconfirmed draft remains unapproved.
-- **Export refused:** The rule file of the RUN needs `mappings.dwca`, and the approved dataset metadata need a creator and a contact. Every core record needs an identifier.
-- **Project verification fails:** Check the Engine's error result; do not rewrite imported source objects or completed RUN files.
-- **Release executable missing:** Development mode requires a Python interpreter; a production build expects a separately bundled Engine executable. See [architecture](ARCHITECTURE.md).
+- **Engine not available:** Ensure a compatible Engine is installed into the interpreter identified by `FAIRMORPH_ENGINE_PYTHON` or the expected sibling virtual environment. Start from the Workbench directory.
+- **Create project disabled:** Enter a project name, choose a location and a rule file, and choose one file for every input of the rule file. The project folder must not exist yet.
+- **Project without rule file:** If creating a project stopped part-way, the project opens as it is; choose the rule file under *Project and data*. Its inputs are connected to the imported files of the same role.
+- **Approval required:** Answer and confirm the open fields, and approve the prepared decisions as a whole.
+- **Confirm buttons disabled:** Enter your name.
+- **Export refused:** The rule file of the run needs `mappings.dwca`, and the confirmed dataset description needs a creator and a contact. Every core record needs an identifier.
+- **Release executable missing:** Development mode requires a Python interpreter; a production build expects a bundled Engine executable. See [architecture](ARCHITECTURE.md).
 
-**Current UI localization:** Some user-facing UI text is still in German. This guide uses English names with the actual German labels in parentheses for navigability. This documentation update does not translate the application interface.
-
-**Scope reminder:** The current Workbench does not yet ask the guided questions about field meanings for any field, list earlier RUNs, upload anything or interpret data with AI. The [Engine](https://github.com/FAIRmorph/fairmorph-engine) owns rule files and confirmations; future UI support must invoke them without inventing a separate approval system.
+**Scope reminder:** The Workbench asks the questions only for fields a prepared rule file leaves open; the guided dialog for every field, re-application to new files, preview, filtering of large audits and other exports are planned. It uploads nothing and does not interpret data with AI. The [Engine](https://github.com/FAIRmorph/fairmorph-engine) stores rule files and confirmations; the Workbench sends what the person decides.
