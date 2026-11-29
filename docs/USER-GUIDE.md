@@ -166,7 +166,7 @@ Values outside a limit are kept and reported as findings in the audit; values th
 
 ## 5. Approve the prepared decisions
 
-**Approve the prepared decisions** (*Prepared*) shows everything else in the rule file as readable answers: the steps with their purpose and the fields they use, every field definition (description, data type and limits, meaning of `0`, missing values, basis) and the Darwin Core mapping. A dashed box marks the guided dialog for every field as *Planned*. Click **Approve as a whole as …**: the Engine records your confirmation of the rule set and of every defined field of this revision. A field that is still open stays unconfirmed; the Workbench names it.
+**Approve the prepared decisions** (*Prepared*) shows everything else in the rule file as readable answers, in a box marked *From the rule file*: every field definition (description, data type and limits, meaning of `0`, missing values, basis), the Darwin Core mapping and, collapsed, the processing steps with their purpose. The Workbench shows this content as written and adds nothing of its own. A dashed box marks the guided dialog for every field as *Planned*. Click **Approve as a whole as …**: the Engine records your confirmation of the rule set and of every defined field of this revision. A field that is still open stays unconfirmed; the Workbench names it.
 
 ## 6. Run, result and audit
 

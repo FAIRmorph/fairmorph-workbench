@@ -24,44 +24,51 @@
     <p class="status" class:done={!!ruleSet}>
       {t.decisions.status(!!ruleSet, ruleSet?.confirmed_by, ruleSet ? when(ruleSet.confirmed_at) : undefined)}</p>
 
-    <h3>{t.decisions.ruleSet}</h3>
-    <ol class="steps">
-      {#each wb.rules.steps as step (step.id)}
-        <li>{step.purpose ?? step.id}
-          {#if step.uses?.length}<span class="note"> – {t.decisions.uses(step.uses.join(', '))}</span>{/if}</li>
-      {/each}
-    </ol>
-    <p class="note">{t.decisions.outputs(wb.rules.outputs.join(', '))}</p>
+    <div class="rulefile" role="group" aria-labelledby="rulefile-title">
+      <p class="source" id="rulefile-title">
+        <span class="source-label">{t.decisions.sourceLabel}</span>
+        {#if wb.rules.title}<span class="source-title">{t.project.rulesTitle(wb.rules.title)}</span>{/if}
+      </p>
+      <p class="note">{t.decisions.sourceText}</p>
 
-    <h3>{t.decisions.fields}</h3>
-    {#each resources as resource (resource)}
-      <h4><code>{resource}</code></h4>
-      {#each fields.filter(item => item.field.resource === resource) as item (item.key)}
-        <details>
-          <summary>
-            <span class="check" aria-hidden="true">{item.status?.confirmation ? '✓' : '○'}</span>
-            <code>{item.field.name}</code>
-            {#if item.field.description}<span class="summary-text">{item.field.description}</span>{/if}
-            {#if !item.status?.used_by.length}<span class="note"> · {t.decisions.unused}</span>{/if}
-          </summary>
-          <ul>
-            {#each fieldAnswerLines(item.field).slice(item.field.description ? 1 : 0) as line}<li>{line}</li>{/each}
-            {#if item.field.fairmorph.suggestion?.origin === 'ai_assistance'}<li class="note">{t.decisions.aiAssisted}</li>{/if}
-            {#if item.field.fairmorph.basis}<li class="note">{t.decisions.basis}: {item.field.fairmorph.basis}</li>{/if}
-          </ul>
-        </details>
+      <h3>{t.decisions.fields}</h3>
+      {#if !fields.length}<p class="note">{t.decisions.noFields}</p>{/if}
+      {#each resources as resource (resource)}
+        <h4><code>{resource}</code></h4>
+        {#each fields.filter(item => item.field.resource === resource) as item (item.key)}
+          <details class="field">
+            <summary>
+              <span class="check" aria-hidden="true">{item.status?.confirmation ? '✓' : '○'}</span>
+              <code>{item.field.name}</code>
+              {#if item.field.description}<span class="summary-text">{item.field.description}</span>{/if}
+              {#if !item.status?.used_by.length}<span class="note"> · {t.decisions.unused}</span>{/if}
+            </summary>
+            <ul>
+              {#each fieldAnswerLines(item.field).slice(item.field.description ? 1 : 0) as line}<li>{line}</li>{/each}
+              {#if item.field.fairmorph.suggestion?.origin === 'ai_assistance'}<li class="note">{t.decisions.aiAssisted}</li>{/if}
+              {#if item.field.fairmorph.basis}<li class="note">{t.decisions.basis}: {item.field.fairmorph.basis}</li>{/if}
+            </ul>
+          </details>
+        {/each}
       {/each}
-    {/each}
 
-    <h3>{t.decisions.mapping} <Badge label="partial" /></h3>
-    {#if mapping.length}
-      {#each mapping as table (table.rowType + table.table)}
-        <p><strong>{table.rowType}</strong> <span class="note">← {table.table}</span></p>
-        <ul class="terms">{#each table.terms as term}<li><code>{term}</code></li>{/each}</ul>
-      {/each}
-    {:else}
-      <p class="note">{t.decisions.noMapping}</p>
-    {/if}
+      <h3>{t.decisions.mapping} <Badge label="partial" /></h3>
+      {#if mapping.length}
+        {#each mapping as table (table.rowType + table.table)}
+          <p><strong>{table.rowType}</strong> <span class="note">← {table.table}</span></p>
+          <ul class="terms">{#each table.terms as term}<li><code>{term}</code></li>{/each}</ul>
+        {/each}
+      {:else}
+        <p class="note">{t.decisions.noMapping}</p>
+      {/if}
+
+      <details class="steps">
+        <summary>{t.decisions.steps(wb.rules.steps.length)}</summary>
+        <ol>
+          {#each wb.rules.steps as step (step.id)}<li>{step.purpose ?? step.id}</li>{/each}
+        </ol>
+      </details>
+    </div>
 
     <div class="planned">
       <h3>{t.decisions.planned} <Badge label="planned" /></h3>
@@ -80,9 +87,17 @@
 <style>
   .status { font-weight: 600; color: #9a3412; }
   .status.done { color: #166534; }
-  .steps li { margin-bottom: .3rem; }
-  details { border-bottom: 1px solid #f1f5f9; padding: .35rem 0; }
+  /* Content read from the rule file: input prepared for this data, not output of the software. */
+  .rulefile { border: 1px solid #bfdbfe; border-left: 4px solid #3b82f6; background: #f8fbff; border-radius: 8px; padding: .75rem 1.1rem 1rem; margin: 1rem 0 1.25rem; }
+  .source { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin: 0 0 .2rem; }
+  .source-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #1e40af; }
+  .source-title { font-weight: 600; }
+  .rulefile > .note { margin-top: 0; }
+  .field { border-bottom: 1px solid #e2e8f0; padding: .35rem 0; }
   summary { cursor: pointer; }
+  .steps { margin-top: 1.25rem; }
+  .steps summary { font-weight: 600; }
+  .steps li { margin-bottom: .3rem; }
   .check { display: inline-block; width: 1.2rem; color: #166534; }
   .summary-text { color: #334155; margin-left: .4rem; }
   details ul { margin: .4rem 0 .4rem 1.6rem; }
