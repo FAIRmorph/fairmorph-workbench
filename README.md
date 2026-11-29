@@ -4,11 +4,11 @@
 
 [FAIRmorph](https://www.fairmorph.org/) is open-source software that guides ecological researchers from raw field data to documented, checked and reusable data packages. The Workbench is its desktop interface; all processing, decisions and verification are handled by the [FAIRmorph Engine](https://github.com/FAIRmorph/fairmorph-engine).
 
-> **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.0`; not a finished no-code scientific application.
+> **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.1.4`; not a finished no-code scientific application.
 
 ## Download
 
-The [v0.1.2 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.2) provides packages for **Windows and Linux** with the Engine already bundled. macOS is not part of the MVP. Known issue: a brief [console window flash on Windows](https://github.com/FAIRmorph/fairmorph-workbench/issues/17).
+The [v0.1.4 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.4) provides packages for **Windows and Linux** with the Engine already bundled. macOS is not part of the MVP. Known issue: a brief [console window flash on Windows](https://github.com/FAIRmorph/fairmorph-workbench/issues/17).
 
 ## What the demonstrator shows
 
