@@ -8,7 +8,7 @@
 
 ## Download
 
-The [v0.1.1 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.1) provides packages for **Windows and Linux** with the Engine already bundled. macOS is not part of the MVP. Known issue: a brief [console window flash on Windows](https://github.com/FAIRmorph/fairmorph-workbench/issues/17).
+The [v0.1.2 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.1.2) provides packages for **Windows and Linux** with the Engine already bundled. macOS is not part of the MVP. Known issue: a brief [console window flash on Windows](https://github.com/FAIRmorph/fairmorph-workbench/issues/17).
 
 ## What the demonstrator shows
 

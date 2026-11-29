@@ -3,7 +3,7 @@
   "@type": "SoftwareSourceCode",
   "identifier": "org.fairmorph.workbench",
   "name": "FAIRmorph Workbench",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Local-first Svelte/Tauri proof-of-concept desktop interface for FAIRmorph Engine projects, source imports, technical pipelines, RUN verification and dataset-title review.",
   "private": true,
   "license": "https://spdx.org/licenses/Apache-2.0",
@@ -40,6 +40,6 @@
     "tauri",
     "reproducible-workflows"
   ],
-  "dateModified": "2026-11-13",
+  "dateModified": "2026-11-29",
   "documentation": "https://github.com/FAIRmorph/fairmorph-workbench/blob/main/docs/USER-GUIDE.md"
 }
