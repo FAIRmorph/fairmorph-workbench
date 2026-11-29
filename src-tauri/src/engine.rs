@@ -212,12 +212,18 @@ fn import_source_path(source: &str) -> Result<PathBuf, String> {
     path.canonicalize().map_err(|e| e.to_string())
 }
 
+/// A rule file input name: a letter, then letters, digits, `_` or `-`.
+fn valid_input_name(name: &str) -> bool {
+    name.bytes().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+}
+
+/// The role of an imported original is the name of the rule file input it is for.
 fn resource_role(role: &str) -> Result<&str, String> {
-    // These are technical import roles, not approved scientific entity types.
-    if matches!(role, "events" | "counts") {
+    if valid_input_name(role) {
         Ok(role)
     } else {
-        Err("Choose a resource role: events or counts".into())
+        Err("The input name must start with a letter and use only letters, digits, _ or -".into())
     }
 }
 
@@ -439,8 +445,7 @@ fn rules_template(template: &Path) -> Result<Value, String> {
     let resources = data.get("resources").and_then(Value::as_object)
         .filter(|m| !m.is_empty()).ok_or("Template requires declared resource slots")?;
     for (slot, binding) in resources {
-        if slot.is_empty() || !slot.bytes().next().unwrap_or(b' ').is_ascii_alphabetic()
-            || !slot.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') {
+        if !valid_input_name(slot) {
             return Err("Invalid template resource slot".into());
         }
         if !binding.is_object() {
@@ -483,23 +488,184 @@ pub async fn choose_rules_template(app: AppHandle) -> Result<Option<Value>, Stri
             .blocking_pick_file();
         match picked {
             None => Ok(None),
-            Some(file) => {
-                let path = file.into_path().map_err(|e| e.to_string())?;
-                let config = rules_template(&path)?;
-                let inputs: Vec<Value> = config["resources"].as_object().ok_or("No resources")?
-                    .iter().map(|(name, binding)| json!({
-                        "name": name, "format": binding["format"]
-                    })).collect();
-                Ok(Some(json!({
-                    "path": path.to_string_lossy(),
-                    "inputs": inputs,
-                    "outputs": config["outputs"],
-                    "steps": config["steps"].as_array().map(Vec::len).unwrap_or(0),
-                    "fields": config["fields"].as_array().map(Vec::len).unwrap_or(0)
-                })))
-            }
+            Some(file) => template_info(&file.into_path().map_err(|e| e.to_string())?).map(Some),
         }
     }).await.map_err(|e| e.to_string())?
+}
+
+/// What the new-project form shows about a rule file: its inputs, outputs and size.
+fn template_info(path: &Path) -> Result<Value, String> {
+    let config = rules_template(path)?;
+    let inputs: Vec<Value> = config["resources"].as_object().ok_or("No resources")?
+        .iter().map(|(name, binding)| json!({
+            "name": name, "format": binding["format"]
+        })).collect();
+    Ok(json!({
+        "path": path.to_string_lossy(),
+        "inputs": inputs,
+        "outputs": config["outputs"],
+        "steps": config["steps"].as_array().map(Vec::len).unwrap_or(0),
+        "fields": config["fields"].as_array().map(Vec::len).unwrap_or(0)
+    }))
+}
+
+// ---- Bundled examples ------------------------------------------------------------
+//
+// An example is example content, not product: a folder with original files, a
+// prepared rule file and optionally a prepared dataset description, described by
+// `example.json`. The Workbench knows no example by name; it lists what is bundled.
+
+/// The bundled examples: `examples/` next to the Engine in a release build,
+/// the repository's `examples/` folder in a development build.
+fn examples_directory(app: &AppHandle) -> Result<PathBuf, String> {
+    #[cfg(debug_assertions)]
+    {
+        let _ = app;
+        Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples"))
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        Ok(app.path().resource_dir().map_err(|e| e.to_string())?.join("examples"))
+    }
+}
+
+/// One file of an example, named in `example.json` by its plain file name.
+fn example_file(example: &Path, name: &str) -> Result<PathBuf, String> {
+    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\']) {
+        return Err(format!("Example file name not allowed: {name}"));
+    }
+    let path = example.join(name);
+    if path.is_symlink() || !path.is_file() {
+        return Err(format!("Example file missing: {name}"));
+    }
+    path.canonicalize().map_err(|e| e.to_string())
+}
+
+/// Read one example folder: its title, the rule file with its inputs, one original per
+/// input and the prepared dataset description, if any.
+fn read_example(example: &Path) -> Result<Value, String> {
+    let id = example.file_name().and_then(|n| n.to_str()).ok_or("Invalid example folder")?;
+    let manifest: Value = serde_json::from_slice(
+        &fs::read(example_file(example, "example.json")?).map_err(|e| e.to_string())?
+    ).map_err(|e| format!("Invalid example.json: {e}"))?;
+    if manifest.get("schema_version").and_then(Value::as_str) != Some("fairmorph.workbench-example/1") {
+        return Err("Unsupported example.json schema_version".into());
+    }
+    let title = manifest.get("title").and_then(Value::as_str)
+        .filter(|t| !t.trim().is_empty()).ok_or("Example has no title")?;
+    let rules = example_file(example, manifest.get("rules").and_then(Value::as_str).ok_or("Example names no rule file")?)?;
+    let template = template_info(&rules)?;
+    let inputs = manifest.get("inputs").and_then(Value::as_object).ok_or("Example names no input files")?;
+    let mut files = serde_json::Map::new();
+    for input in template["inputs"].as_array().ok_or("No inputs")? {
+        let name = input["name"].as_str().ok_or("Invalid input")?;
+        let file = inputs.get(name).and_then(Value::as_str)
+            .ok_or_else(|| format!("Example has no file for input {name}"))?;
+        files.insert(name.into(), json!(example_file(example, file)?.to_string_lossy()));
+    }
+    if files.len() != inputs.len() {
+        return Err("Example names a file for an input the rule file does not have".into());
+    }
+    let dataset = match manifest.get("dataset_metadata") {
+        None | Some(Value::Null) => Value::Null,
+        Some(Value::String(name)) => {
+            prepared_dataset_metadata(&example_file(example, name)?)?;
+            json!(name)
+        }
+        Some(_) => return Err("Invalid dataset_metadata in example.json".into()),
+    };
+    Ok(json!({"id": id, "title": title.trim(), "template": template, "files": files, "dataset_metadata": dataset}))
+}
+
+/// The bundled examples, sorted by folder name. No examples folder means none.
+fn list_examples(directory: &Path) -> Result<Vec<Value>, String> {
+    if !directory.is_dir() {
+        return Ok(vec![]);
+    }
+    let mut folders: Vec<PathBuf> = fs::read_dir(directory).map_err(|e| e.to_string())?
+        .filter_map(Result::ok).map(|item| item.path())
+        .filter(|path| path.is_dir() && !path.is_symlink()).collect();
+    folders.sort();
+    folders.iter().map(|folder| read_example(folder)).collect()
+}
+
+#[tauri::command]
+pub async fn list_example_projects(app: AppHandle) -> Result<Vec<Value>, String> {
+    let directory = examples_directory(&app)?;
+    tauri::async_runtime::spawn_blocking(move || list_examples(&directory))
+        .await.map_err(|e| e.to_string())?
+}
+
+/// A prepared dataset description in the Engine's format, read into a draft. Unknown
+/// keys are refused, so nothing in the file is dropped without notice.
+fn prepared_dataset_metadata(path: &Path) -> Result<DatasetMetadataDraft, String> {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Prepared {
+        schema_version: String,
+        title: String,
+        #[serde(rename = "abstract")]
+        abstract_text: Option<String>,
+        language: Option<String>,
+        license: Option<String>,
+        #[serde(default)]
+        creators: Vec<Person>,
+        #[serde(default)]
+        contacts: Vec<Person>,
+        #[allow(dead_code)]
+        parent_revision_sha256: Option<String>,
+    }
+    let prepared: Prepared = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("Invalid prepared dataset description: {e}"))?;
+    if prepared.schema_version != "fairmorph.dataset-metadata/1" {
+        return Err("Unsupported prepared dataset description schema_version".into());
+    }
+    let draft = DatasetMetadataDraft {
+        title: prepared.title, abstract_text: prepared.abstract_text, language: prepared.language,
+        license: prepared.license, creators: prepared.creators, contacts: prepared.contacts,
+        parent_revision_sha256: None,
+    };
+    dataset_metadata_document(&draft)?;
+    Ok(draft)
+}
+
+/// Store an example's prepared dataset description in a new project as a draft. A draft
+/// is not a revision and not a confirmation: the person reviews and confirms it in the
+/// export step. A project that already has a description keeps it.
+#[tauri::command]
+pub async fn prepare_example_dataset_metadata(
+    app: AppHandle, project: String, example: String,
+) -> Result<(), String> {
+    let project = validate_project(&project)?;
+    if !valid_input_name(&example) {
+        return Err("Invalid example".into());
+    }
+    let folder = examples_directory(&app)?.join(&example);
+    tauri::async_runtime::spawn_blocking(move || {
+        let manifest = read_example(&folder)?;
+        let name = manifest["dataset_metadata"].as_str().ok_or("This example has no prepared dataset description")?;
+        if draft_directory(&project)?.join("dataset-metadata.json").exists() {
+            return Err("The project already has a dataset description draft".into());
+        }
+        let draft = prepared_dataset_metadata(&example_file(&folder, name)?)?;
+        atomic_draft_write(&project, "dataset-metadata.json", &dataset_metadata_document(&draft)?)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// The project's dataset description draft, if there is one: prepared with an example
+/// or last saved for confirmation. Read-only; `null` without a draft.
+#[tauri::command]
+pub async fn dataset_metadata_draft(project: String) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    let path = project.join("configurations/drafts/dataset-metadata.json");
+    if !path.exists() {
+        return Ok(Value::Null);
+    }
+    if path.is_symlink() || !path.is_file() {
+        return Err("Unsafe dataset description draft".into());
+    }
+    serde_json::from_slice(&fs::read(&path).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("Invalid dataset description draft: {e}"))
 }
 
 #[tauri::command]
@@ -816,6 +982,7 @@ pub async fn dataset_metadata_status(app: AppHandle, project: String) -> Result<
 }
 
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Person {
     given_name: Option<String>,
     surname: String,
@@ -828,6 +995,8 @@ pub struct Person {
 pub struct DatasetMetadataDraft {
     title: String,
     abstract_text: Option<String>,
+    #[serde(default)]
+    language: Option<String>,
     license: Option<String>,
     creators: Vec<Person>,
     contacts: Vec<Person>,
@@ -876,6 +1045,12 @@ fn dataset_metadata_document(draft: &DatasetMetadataDraft) -> Result<Value, Stri
     });
     if let Some(text) = trimmed(&draft.abstract_text) {
         document["abstract"] = json!(text);
+    }
+    if let Some(language) = trimmed(&draft.language) {
+        if !(2..=3).contains(&language.len()) || !language.bytes().all(|c| c.is_ascii_lowercase()) {
+            return Err("Language must be a two- or three-letter ISO 639 code such as en".into());
+        }
+        document["language"] = json!(language);
     }
     if let Some(license) = trimmed(&draft.license) {
         if !LICENSES.contains(&license) {
@@ -1022,7 +1197,8 @@ pub async fn save_export_archive(
 
 #[cfg(test)]
 mod tests {
-    use super::{atomic_draft_write, validate_project, new_project_target, resource_role, import_source_path, configured_rules, ResourceBinding,
+    use super::{list_examples, read_example, prepared_dataset_metadata,
+        atomic_draft_write, validate_project, new_project_target, resource_role, import_source_path, configured_rules, ResourceBinding,
         dataset_metadata_document, validate_run_id, export_archive, DatasetMetadataDraft, Person};
     use serde_json::json;
 
@@ -1037,7 +1213,10 @@ mod tests {
         assert!(new_project_target(target.to_str().unwrap(), "").is_err());
         assert!(resource_role("events").is_ok());
         assert!(resource_role("counts").is_ok());
-        assert!(resource_role("other").is_err());
+        assert!(resource_role("site_visits-2").is_ok());
+        for invalid in ["", "2counts", "../counts", "counts.csv", "counts list"] {
+            assert!(resource_role(invalid).is_err(), "{invalid}");
+        }
         assert!(import_source_path(target.to_str().unwrap()).is_err());
     }
 
@@ -1407,6 +1586,7 @@ mod tests {
         DatasetMetadataDraft {
             title: "  Synthetic survey counts ".into(),
             abstract_text: Some(" ".into()),
+            language: None,
             license: license.map(String::from),
             contacts: vec![],
             creators,
@@ -1431,6 +1611,65 @@ mod tests {
         let mut nameless = ada();
         nameless.surname = " ".into();
         assert!(dataset_metadata_document(&draft(vec![nameless], None)).is_err());
+        let mut language = draft(vec![ada()], None);
+        language.language = Some(" en ".into());
+        assert_eq!(dataset_metadata_document(&language).unwrap()["language"], "en");
+        language.language = Some("English".into());
+        assert!(dataset_metadata_document(&language).is_err());
+    }
+
+    #[test]
+    fn bundled_example_names_its_rule_file_inputs_and_description() {
+        let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
+        let listed = list_examples(&examples).unwrap();
+        assert_eq!(listed.len(), 1);
+        let example = &listed[0];
+        assert_eq!(example["id"], "cs-phoc");
+        let inputs: Vec<&str> = example["template"]["inputs"].as_array().unwrap().iter()
+            .map(|input| input["name"].as_str().unwrap()).collect();
+        assert_eq!(inputs, ["counts", "events"]);
+        for input in inputs {
+            assert!(std::path::Path::new(example["files"][input].as_str().unwrap()).is_absolute());
+        }
+        let draft = prepared_dataset_metadata(&examples.join("cs-phoc/dataset-metadata.json")).unwrap();
+        let document = dataset_metadata_document(&draft).unwrap();
+        assert_eq!(document["creators"].as_array().unwrap().len(), 6);
+        assert_eq!(document["language"], "en");
+        assert!(document["parent_revision_sha256"].is_null());
+        assert!(list_examples(&examples.join("missing")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn example_files_stay_inside_their_folder() {
+        let dir = std::env::temp_dir().join(format!("fairmorph-example-test-{}", std::process::id()));
+        let example = dir.join("demo");
+        std::fs::create_dir_all(&example).unwrap();
+        std::fs::write(example.join("rules.json"), json!({
+            "schema_version": "fairmorph.rules/1", "resources": {"counts": {"format": "csv"}},
+            "fields": [], "steps": [{"id": "s", "purpose": "Keep all.", "uses": []}], "outputs": ["out"]
+        }).to_string()).unwrap();
+        std::fs::write(example.join("counts.csv"), "id\n1\n").unwrap();
+        let manifest = |inputs: serde_json::Value, extra: serde_json::Value| {
+            let mut value = json!({"schema_version": "fairmorph.workbench-example/1", "title": "Demo",
+                "rules": "rules.json", "inputs": inputs});
+            value.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            std::fs::write(example.join("example.json"), value.to_string()).unwrap();
+        };
+        manifest(json!({"counts": "counts.csv"}), json!({}));
+        assert!(read_example(&example).unwrap()["dataset_metadata"].is_null());
+        manifest(json!({"counts": "../counts.csv"}), json!({}));
+        assert!(read_example(&example).is_err());
+        manifest(json!({}), json!({}));
+        assert!(read_example(&example).is_err());
+        manifest(json!({"counts": "counts.csv", "events": "counts.csv"}), json!({}));
+        assert!(read_example(&example).is_err());
+        std::fs::write(example.join("description.json"), json!({
+            "schema_version": "fairmorph.dataset-metadata/1", "title": "Demo counts",
+            "creators": [{"surname": "Example", "role": "author"}]
+        }).to_string()).unwrap();
+        manifest(json!({"counts": "counts.csv"}), json!({"dataset_metadata": "description.json"}));
+        assert!(read_example(&example).is_err(), "unknown keys are refused, not dropped");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -25,9 +25,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": [
-      "engine/**/*"
-    ],
+    "resources": {
+      "engine/": "engine/",
+      "../examples/": "examples/"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser"

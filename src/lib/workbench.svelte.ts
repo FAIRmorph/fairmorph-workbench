@@ -1,9 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import {
-  ApprovedDatasetMetadata, CreatedProject, DatasetMetadataStatus, DwcaExport, FieldFacts, HandshakeResult,
+  ApprovedDatasetMetadata, CreatedProject, DatasetMetadataDraft, DatasetMetadataStatus, DwcaExport, ExampleProject, FieldFacts, HandshakeResult,
   ImportedResource, OpenedProject, RegisteredRules, RevisedField, RulesApproval, RulesStatus, RunList,
   RulesTemplate, RunResult, RunView, SavedRulesDraft, SelectedRules, StagedDatasetMetadata, engineErrorCode,
-  type DatasetMetadata, type DwcaExportInfo, type FieldFactsInfo, type OpenedProjectInfo, type PersonInfo,
+  type DatasetMetadata, type DatasetMetadataContentInfo, type DwcaExportInfo, type ExampleProjectInfo, type FieldFactsInfo, type OpenedProjectInfo, type PersonInfo,
   type Progress, type RuleFileInfo, type RulesApprovalInfo, type RulesTemplateInfo, type RunListInfo,
   type RunViewInfo
 } from './engine-protocol';
@@ -35,6 +35,7 @@ export interface FieldAnswer {
 export interface DatasetDraft {
   title: string;
   abstract_text: string;
+  language: string | null;
   license: string | null;
   creators: PersonInfo[];
   contacts: PersonInfo[];
@@ -45,6 +46,8 @@ export interface NewProject {
   parent: string;
   template: RulesTemplateInfo;
   files: Record<string, string>;
+  /** The bundled example the form was filled from, if any. */
+  example: ExampleProjectInfo | null;
 }
 
 function message(error: unknown): string {
@@ -72,6 +75,8 @@ export class Workbench {
   questions = $state<string[]>([]);
   openQuestion = $state('');
   dataset = $state<DatasetMetadata | null>(null);
+  datasetDraft = $state<DatasetMetadataContentInfo | null>(null);
+  examples = $state<ExampleProjectInfo[]>([]);
   runList = $state<RunListInfo | null>(null);
   runView = $state<RunViewInfo | null>(null);
   dwcaExport = $state<DwcaExportInfo | null>(null);
@@ -117,6 +122,16 @@ export class Workbench {
     } catch (error) {
       this.engineVersion = '';
       this.engineError = message(error);
+    }
+  }
+
+  /** The examples bundled with the Workbench; none is fine. */
+  async loadExamples() {
+    try {
+      this.examples = ExampleProject.array().parse(await invoke('list_example_projects'));
+    } catch (error) {
+      this.examples = [];
+      this.error = message(error);
     }
   }
 
@@ -190,6 +205,9 @@ export class Workbench {
         }
         this.busy = t.start.registering;
         await this.storeRules(created, form.template.path, bindings);
+        if (form.example?.dataset_metadata) {
+          await invoke('prepare_example_dataset_metadata', { project: created, example: form.example.id });
+        }
       } catch (error) {
         failure = error;
       }
@@ -239,12 +257,14 @@ export class Workbench {
     this.questions = [];
     this.openQuestion = '';
     this.dataset = null;
+    this.datasetDraft = null;
     this.runList = null;
     this.runView = null;
     this.dwcaExport = null;
     this.savedArchive = null;
     if (project.active_rules_sha256) await this.loadRules(project.active_rules_sha256, true);
     this.dataset = DatasetMetadataStatus.parse(await invoke('dataset_metadata_status', { project: project.project_path }));
+    this.datasetDraft = DatasetMetadataDraft.parse(await invoke('dataset_metadata_draft', { project: project.project_path }));
     await this.loadRuns();
     const latest = this.runs.at(-1);
     if (latest) await this.loadRun(latest.run_id);

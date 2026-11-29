@@ -17,6 +17,7 @@
 
   onMount(() => {
     wb.checkEngine();
+    wb.loadExamples();
     let disposed = false;
     let unsubscribe: (() => void) | undefined;
     listen<unknown>('engine-progress', ({ payload }) => {

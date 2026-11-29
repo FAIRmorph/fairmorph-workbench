@@ -1,0 +1,1514 @@
+{
+  "schema_version": "fairmorph.rules/1",
+  "title": "CS-PHOC example: seal census counts at Cape Shirreff",
+  "resources": {
+    "events": {
+      "resource_id": "bound-on-import",
+      "format": "csv"
+    },
+    "counts": {
+      "resource_id": "bound-on-import",
+      "format": "csv"
+    }
+  },
+  "fields": [
+    {
+      "resource": "events",
+      "name": "event_id",
+      "type": "string",
+      "description": "Text identifier for one source survey window and the key linking count records to the corresponding survey context.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Source identifier; not the publication eventID. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'All key values are character strings'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "events",
+      "name": "season_name",
+      "type": "string",
+      "description": "Field-season designation as represented in the original source data.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Preserve original text; do not infer a single calendar year. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'A character string of the field season name'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "events",
+      "name": "census_date_start",
+      "type": "date",
+      "description": "First calendar date of the reported survey window.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Literal CSV header differs from census_start_date in the source README. Data type date: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) describes it as 'The date of the beginning of the census' (README name: census_start_date).",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "events",
+      "name": "census_date_end",
+      "type": "date",
+      "description": "Last calendar date of the reported survey window.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Literal CSV header differs from census_end_date in the source README. Data type date: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) describes it as 'The date the census was completed' (README name: census_end_date).",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "events",
+      "name": "census_days",
+      "type": "integer",
+      "description": "Number of calendar dates included in the reported survey window, counting both the start and end dates.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Source-derived: all 322 values equal end minus start plus one day. The README documents a conflicting shorthand; no assertion about field-hours or actual effort. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) describes it as 'The number of days of the census'; the type is derived from this description, not stated.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "events",
+      "name": "surveyed_pst",
+      "type": "boolean",
+      "description": "Boolean indicator stating whether Punta San Telmo was surveyed during this source survey window.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. FALSE does not imply species absence. Data type boolean: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'A boolean flag'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/data_to_dwca.R"
+        }
+      }
+    },
+    {
+      "resource": "events",
+      "name": "research_program",
+      "type": "string",
+      "description": "Source research-program label for the survey window, recorded as INACH or USAMLR.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Identifies a program, not an individual surveyor. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'A character string indicating the research program'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "count_id",
+      "type": "string",
+      "description": "Text identifier uniquely identifying one standardized source count record.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Not the publication occurrenceID. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'character'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "event_id",
+      "type": "string",
+      "description": "Text reference to the corresponding source survey window in events.event_id.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Validated source-key relationship; not an approved semantic Entity relation. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'character'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "location",
+      "type": "string",
+      "description": "Original source location-group label to which this count record belongs.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Core census locations is an aggregate area, not a single point geometry. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'character'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "species",
+      "type": "string",
+      "description": "Scientific species name exactly as represented in the source CSV.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. No inferred current taxonomic authority or WoRMS identifier. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'character'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "species_common",
+      "type": "string",
+      "description": "Common species name exactly as represented in the source CSV.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. No additional vernacular-name normalization claimed. Data type string: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'character'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "total_count",
+      "type": "integer",
+      "description": "Source-provided derived sum of the ten component count categories for this survey window, location group and species.",
+      "missingValues": [],
+      "fairmorph": {
+        "status": "defined",
+        "zero_meaning": "not_applicable",
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Not an eleventh independent measurement. Blank components are not retrospectively recorded as zero. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "ad_female_count",
+      "type": "integer",
+      "description": "Aggregated count of adult female phocid individuals in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "ad_male_count",
+      "type": "integer",
+      "description": "Aggregated count of adult male phocid individuals in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "ad_unk_count",
+      "type": "integer",
+      "description": "Aggregated count of adult phocid individuals whose sex was not determined in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "juv_female_count",
+      "type": "integer",
+      "description": "Aggregated count of juvenile female phocid individuals in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "juv_male_count",
+      "type": "integer",
+      "description": "Aggregated count of juvenile male phocid individuals in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "juv_unk_count",
+      "type": "integer",
+      "description": "Aggregated count of juvenile phocid individuals whose sex was not determined in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "pup_count",
+      "type": "integer",
+      "fairmorph": {
+        "status": "unresolved"
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "unk_female_count",
+      "type": "integer",
+      "description": "Aggregated count of female phocid individuals with undetermined age class in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "unk_male_count",
+      "type": "integer",
+      "description": "Aggregated count of male phocid individuals with undetermined age class in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    },
+    {
+      "resource": "counts",
+      "name": "unk_unk_count",
+      "type": "integer",
+      "description": "Aggregated count of phocid individuals with both age class and sex undetermined in the documented source survey context.",
+      "missingValues": [
+        ""
+      ],
+      "fairmorph": {
+        "status": "defined",
+        "counting_unit": "individual",
+        "zero_meaning": "absence",
+        "missing_meanings": {
+          "": "No count value recorded for this category in the standardized source CSV; not equivalent to numeric zero."
+        },
+        "basis": "AI Description — added by FAIRmorph. AI-assisted interpretation of the CS-PHOC documentation at commit 64f0b77; not written, reviewed, approved or endorsed by CS-PHOC authors, owners or maintainers. Counts of hauled-out animals in the documented survey; not population abundance estimates. Aggregation: source survey window × location group × species × original age/sex category. Zero: A present, standardized source CSV zero count for this category; may result from harmonization or completion and need not be a zero directly recorded during field collection. Does not imply taxon absence beyond the survey context. Data type integer: the CS-PHOC data README (data/manuscript/README.md at 64f0b77) states 'integer'.",
+        "suggestion": {
+          "origin": "ai_assistance",
+          "reference": "https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/data/manuscript/README.md https://doi.org/10.1038/s41597-024-03744-9 https://github.com/us-amlr/cs-phoc/blob/64f0b77e631c711c681306bbb56a7636ae91a471/R/manuscript_data.R"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "id": "name_census_locations",
+      "operator": "table.derive/1",
+      "inputs": [
+        "events"
+      ],
+      "output": "events_with_locations",
+      "parameters": {
+        "expressions": {
+          "core_location": {
+            "literal": "1"
+          },
+          "pst_location": {
+            "when": {
+              "condition": {
+                "column": "surveyed_pst",
+                "op": "eq",
+                "value": true
+              },
+              "then": {
+                "literal": "2"
+              },
+              "otherwise": {
+                "literal": null
+              }
+            }
+          }
+        }
+      },
+      "purpose": "Name the census locations of each survey: the core census locations (1) always, Punta San Telmo (2) where the survey record says it was surveyed.",
+      "uses": [
+        "events/surveyed_pst"
+      ]
+    },
+    {
+      "id": "one_row_per_census_location",
+      "operator": "table.unpivot/1",
+      "inputs": [
+        "events_with_locations"
+      ],
+      "output": "survey_locations",
+      "parameters": {
+        "columns": [
+          "core_location",
+          "pst_location"
+        ],
+        "identifiers": [
+          "event_id",
+          "census_date_start",
+          "census_days"
+        ],
+        "variable": "location_column",
+        "value": "site_code"
+      },
+      "purpose": "One row per survey and census location.",
+      "uses": [
+        "events/event_id",
+        "events/census_date_start",
+        "events/census_days"
+      ]
+    },
+    {
+      "id": "keep_surveyed_locations",
+      "operator": "table.filter/1",
+      "inputs": [
+        "survey_locations"
+      ],
+      "output": "surveyed_locations",
+      "parameters": {
+        "predicate": {
+          "column": "site_code",
+          "op": "is_not_null",
+          "value": null
+        }
+      },
+      "purpose": "Keep only the census locations that were surveyed.",
+      "uses": [
+        "events/surveyed_pst"
+      ]
+    },
+    {
+      "id": "describe_site_events",
+      "operator": "table.derive/1",
+      "inputs": [
+        "surveyed_locations"
+      ],
+      "output": "site_events",
+      "parameters": {
+        "expressions": {
+          "site_event_id": {
+            "concat": [
+              {
+                "column": "event_id"
+              },
+              {
+                "literal": "-"
+              },
+              {
+                "column": "site_code"
+              }
+            ]
+          },
+          "decimal_longitude": {
+            "when": {
+              "condition": {
+                "column": "site_code",
+                "op": "eq",
+                "value": "1"
+              },
+              "then": {
+                "literal": "-60.77"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "site_code",
+                    "op": "eq",
+                    "value": "2"
+                  },
+                  "then": {
+                    "literal": "-60.808"
+                  },
+                  "otherwise": {
+                    "literal": null
+                  }
+                }
+              }
+            }
+          },
+          "decimal_latitude": {
+            "when": {
+              "condition": {
+                "column": "site_code",
+                "op": "eq",
+                "value": "1"
+              },
+              "then": {
+                "literal": "-62.47"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "site_code",
+                    "op": "eq",
+                    "value": "2"
+                  },
+                  "then": {
+                    "literal": "-62.4835"
+                  },
+                  "otherwise": {
+                    "literal": null
+                  }
+                }
+              }
+            }
+          },
+          "locality": {
+            "when": {
+              "condition": {
+                "column": "site_code",
+                "op": "eq",
+                "value": "1"
+              },
+              "then": {
+                "literal": "Cape Shirreff, Livingston Island"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "site_code",
+                    "op": "eq",
+                    "value": "2"
+                  },
+                  "then": {
+                    "literal": "Punta San Telmo, Cape Shirreff, Livingston Island"
+                  },
+                  "otherwise": {
+                    "literal": null
+                  }
+                }
+              }
+            }
+          },
+          "location_remarks": {
+            "when": {
+              "condition": {
+                "column": "site_code",
+                "op": "eq",
+                "value": "1"
+              },
+              "then": {
+                "literal": "CS-PHOC core census locations, on Cape Shirreff"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "site_code",
+                    "op": "eq",
+                    "value": "2"
+                  },
+                  "then": {
+                    "literal": "CS-PHOC location Punta San Telmo, on Cape Shirreff"
+                  },
+                  "otherwise": {
+                    "literal": null
+                  }
+                }
+              }
+            }
+          },
+          "coordinate_uncertainty_m": {
+            "literal": "2650"
+          },
+          "geodetic_datum": {
+            "literal": "EPSG:4326"
+          },
+          "higher_geography": {
+            "literal": "Antarctica | South Shetland Islands | Cape Shirreff, Livingston Island"
+          },
+          "higher_geography_id": {
+            "literal": "https://data.aad.gov.au/aadc/gaz/scar/display_name.cfm?gaz_id=131551"
+          },
+          "continent": {
+            "literal": "Antarctica"
+          },
+          "country_code": {
+            "literal": "AQ"
+          },
+          "event_remarks": {
+            "when": {
+              "condition": {
+                "column": "census_days",
+                "op": "eq",
+                "value": 1
+              },
+              "then": {
+                "literal": ""
+              },
+              "otherwise": {
+                "literal": "The census event spanned multiple days. The reported date is the start of the census event window"
+              }
+            }
+          },
+          "sample_size_unit": {
+            "when": {
+              "condition": {
+                "column": "census_days",
+                "op": "le",
+                "value": 1
+              },
+              "then": {
+                "literal": "day"
+              },
+              "otherwise": {
+                "literal": "days"
+              }
+            }
+          },
+          "sampling_protocol": {
+            "literal": "https://doi.org/10.1038/s41597-024-03744-9"
+          }
+        }
+      },
+      "purpose": "Identify each survey event per census location and describe where and how it was surveyed, as the dataset authors describe it.",
+      "uses": [
+        "events/event_id",
+        "events/census_days"
+      ]
+    },
+    {
+      "id": "unpivot_explicit_counts",
+      "operator": "table.unpivot/1",
+      "inputs": [
+        "counts"
+      ],
+      "output": "count_cells",
+      "parameters": {
+        "columns": [
+          "ad_female_count",
+          "ad_male_count",
+          "ad_unk_count",
+          "juv_female_count",
+          "juv_male_count",
+          "juv_unk_count",
+          "pup_count",
+          "unk_female_count",
+          "unk_male_count",
+          "unk_unk_count"
+        ],
+        "identifiers": [
+          "count_id",
+          "event_id",
+          "location",
+          "species",
+          "species_common",
+          "total_count"
+        ],
+        "variable": "count_type",
+        "value": "count_value"
+      },
+      "purpose": "One row per count cell: the count type and its value, with the count and event identifiers.",
+      "uses": [
+        "counts/count_id",
+        "counts/event_id",
+        "counts/location",
+        "counts/species",
+        "counts/species_common",
+        "counts/total_count",
+        "counts/ad_female_count",
+        "counts/ad_male_count",
+        "counts/ad_unk_count",
+        "counts/juv_female_count",
+        "counts/juv_male_count",
+        "counts/juv_unk_count",
+        "counts/pup_count",
+        "counts/unk_female_count",
+        "counts/unk_male_count",
+        "counts/unk_unk_count"
+      ]
+    },
+    {
+      "id": "omit_unrecorded_counts",
+      "operator": "table.filter/1",
+      "inputs": [
+        "count_cells"
+      ],
+      "output": "recorded_counts",
+      "parameters": {
+        "predicate": {
+          "column": "count_value",
+          "op": "is_not_null",
+          "value": null
+        }
+      },
+      "purpose": "Leave out count cells that hold no value after reading.",
+      "uses": [
+        "counts/ad_female_count",
+        "counts/ad_male_count",
+        "counts/ad_unk_count",
+        "counts/juv_female_count",
+        "counts/juv_male_count",
+        "counts/juv_unk_count",
+        "counts/pup_count",
+        "counts/unk_female_count",
+        "counts/unk_male_count",
+        "counts/unk_unk_count"
+      ]
+    },
+    {
+      "id": "describe_count_cells",
+      "operator": "table.derive/1",
+      "inputs": [
+        "recorded_counts"
+      ],
+      "output": "described_counts",
+      "parameters": {
+        "expressions": {
+          "life_stage": {
+            "when": {
+              "condition": {
+                "column": "count_type",
+                "op": "eq",
+                "value": "ad_female_count"
+              },
+              "then": {
+                "literal": "adult"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "count_type",
+                    "op": "eq",
+                    "value": "ad_male_count"
+                  },
+                  "then": {
+                    "literal": "adult"
+                  },
+                  "otherwise": {
+                    "when": {
+                      "condition": {
+                        "column": "count_type",
+                        "op": "eq",
+                        "value": "ad_unk_count"
+                      },
+                      "then": {
+                        "literal": "adult"
+                      },
+                      "otherwise": {
+                        "when": {
+                          "condition": {
+                            "column": "count_type",
+                            "op": "eq",
+                            "value": "juv_female_count"
+                          },
+                          "then": {
+                            "literal": "juvenile"
+                          },
+                          "otherwise": {
+                            "when": {
+                              "condition": {
+                                "column": "count_type",
+                                "op": "eq",
+                                "value": "juv_male_count"
+                              },
+                              "then": {
+                                "literal": "juvenile"
+                              },
+                              "otherwise": {
+                                "when": {
+                                  "condition": {
+                                    "column": "count_type",
+                                    "op": "eq",
+                                    "value": "juv_unk_count"
+                                  },
+                                  "then": {
+                                    "literal": "juvenile"
+                                  },
+                                  "otherwise": {
+                                    "when": {
+                                      "condition": {
+                                        "column": "count_type",
+                                        "op": "eq",
+                                        "value": "pup_count"
+                                      },
+                                      "then": {
+                                        "literal": "pup"
+                                      },
+                                      "otherwise": {
+                                        "when": {
+                                          "condition": {
+                                            "column": "count_type",
+                                            "op": "eq",
+                                            "value": "unk_female_count"
+                                          },
+                                          "then": {
+                                            "literal": "unknown"
+                                          },
+                                          "otherwise": {
+                                            "when": {
+                                              "condition": {
+                                                "column": "count_type",
+                                                "op": "eq",
+                                                "value": "unk_male_count"
+                                              },
+                                              "then": {
+                                                "literal": "unknown"
+                                              },
+                                              "otherwise": {
+                                                "when": {
+                                                  "condition": {
+                                                    "column": "count_type",
+                                                    "op": "eq",
+                                                    "value": "unk_unk_count"
+                                                  },
+                                                  "then": {
+                                                    "literal": "unknown"
+                                                  },
+                                                  "otherwise": {
+                                                    "literal": null
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "stage_code": {
+            "when": {
+              "condition": {
+                "column": "count_type",
+                "op": "eq",
+                "value": "ad_female_count"
+              },
+              "then": {
+                "literal": "1"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "count_type",
+                    "op": "eq",
+                    "value": "ad_male_count"
+                  },
+                  "then": {
+                    "literal": "1"
+                  },
+                  "otherwise": {
+                    "when": {
+                      "condition": {
+                        "column": "count_type",
+                        "op": "eq",
+                        "value": "ad_unk_count"
+                      },
+                      "then": {
+                        "literal": "1"
+                      },
+                      "otherwise": {
+                        "when": {
+                          "condition": {
+                            "column": "count_type",
+                            "op": "eq",
+                            "value": "juv_female_count"
+                          },
+                          "then": {
+                            "literal": "2"
+                          },
+                          "otherwise": {
+                            "when": {
+                              "condition": {
+                                "column": "count_type",
+                                "op": "eq",
+                                "value": "juv_male_count"
+                              },
+                              "then": {
+                                "literal": "2"
+                              },
+                              "otherwise": {
+                                "when": {
+                                  "condition": {
+                                    "column": "count_type",
+                                    "op": "eq",
+                                    "value": "juv_unk_count"
+                                  },
+                                  "then": {
+                                    "literal": "2"
+                                  },
+                                  "otherwise": {
+                                    "when": {
+                                      "condition": {
+                                        "column": "count_type",
+                                        "op": "eq",
+                                        "value": "pup_count"
+                                      },
+                                      "then": {
+                                        "literal": "3"
+                                      },
+                                      "otherwise": {
+                                        "when": {
+                                          "condition": {
+                                            "column": "count_type",
+                                            "op": "eq",
+                                            "value": "unk_female_count"
+                                          },
+                                          "then": {
+                                            "literal": "4"
+                                          },
+                                          "otherwise": {
+                                            "when": {
+                                              "condition": {
+                                                "column": "count_type",
+                                                "op": "eq",
+                                                "value": "unk_male_count"
+                                              },
+                                              "then": {
+                                                "literal": "4"
+                                              },
+                                              "otherwise": {
+                                                "when": {
+                                                  "condition": {
+                                                    "column": "count_type",
+                                                    "op": "eq",
+                                                    "value": "unk_unk_count"
+                                                  },
+                                                  "then": {
+                                                    "literal": "4"
+                                                  },
+                                                  "otherwise": {
+                                                    "literal": null
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "sex": {
+            "when": {
+              "condition": {
+                "column": "count_type",
+                "op": "eq",
+                "value": "ad_female_count"
+              },
+              "then": {
+                "literal": "female"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "count_type",
+                    "op": "eq",
+                    "value": "ad_male_count"
+                  },
+                  "then": {
+                    "literal": "male"
+                  },
+                  "otherwise": {
+                    "when": {
+                      "condition": {
+                        "column": "count_type",
+                        "op": "eq",
+                        "value": "ad_unk_count"
+                      },
+                      "then": {
+                        "literal": "indeterminate"
+                      },
+                      "otherwise": {
+                        "when": {
+                          "condition": {
+                            "column": "count_type",
+                            "op": "eq",
+                            "value": "juv_female_count"
+                          },
+                          "then": {
+                            "literal": "female"
+                          },
+                          "otherwise": {
+                            "when": {
+                              "condition": {
+                                "column": "count_type",
+                                "op": "eq",
+                                "value": "juv_male_count"
+                              },
+                              "then": {
+                                "literal": "male"
+                              },
+                              "otherwise": {
+                                "when": {
+                                  "condition": {
+                                    "column": "count_type",
+                                    "op": "eq",
+                                    "value": "juv_unk_count"
+                                  },
+                                  "then": {
+                                    "literal": "indeterminate"
+                                  },
+                                  "otherwise": {
+                                    "when": {
+                                      "condition": {
+                                        "column": "count_type",
+                                        "op": "eq",
+                                        "value": "pup_count"
+                                      },
+                                      "then": {
+                                        "literal": "indeterminate"
+                                      },
+                                      "otherwise": {
+                                        "when": {
+                                          "condition": {
+                                            "column": "count_type",
+                                            "op": "eq",
+                                            "value": "unk_female_count"
+                                          },
+                                          "then": {
+                                            "literal": "female"
+                                          },
+                                          "otherwise": {
+                                            "when": {
+                                              "condition": {
+                                                "column": "count_type",
+                                                "op": "eq",
+                                                "value": "unk_male_count"
+                                              },
+                                              "then": {
+                                                "literal": "male"
+                                              },
+                                              "otherwise": {
+                                                "when": {
+                                                  "condition": {
+                                                    "column": "count_type",
+                                                    "op": "eq",
+                                                    "value": "unk_unk_count"
+                                                  },
+                                                  "then": {
+                                                    "literal": "indeterminate"
+                                                  },
+                                                  "otherwise": {
+                                                    "literal": null
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "sex_code": {
+            "when": {
+              "condition": {
+                "column": "count_type",
+                "op": "eq",
+                "value": "ad_female_count"
+              },
+              "then": {
+                "literal": "1"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "count_type",
+                    "op": "eq",
+                    "value": "ad_male_count"
+                  },
+                  "then": {
+                    "literal": "2"
+                  },
+                  "otherwise": {
+                    "when": {
+                      "condition": {
+                        "column": "count_type",
+                        "op": "eq",
+                        "value": "ad_unk_count"
+                      },
+                      "then": {
+                        "literal": "3"
+                      },
+                      "otherwise": {
+                        "when": {
+                          "condition": {
+                            "column": "count_type",
+                            "op": "eq",
+                            "value": "juv_female_count"
+                          },
+                          "then": {
+                            "literal": "1"
+                          },
+                          "otherwise": {
+                            "when": {
+                              "condition": {
+                                "column": "count_type",
+                                "op": "eq",
+                                "value": "juv_male_count"
+                              },
+                              "then": {
+                                "literal": "2"
+                              },
+                              "otherwise": {
+                                "when": {
+                                  "condition": {
+                                    "column": "count_type",
+                                    "op": "eq",
+                                    "value": "juv_unk_count"
+                                  },
+                                  "then": {
+                                    "literal": "3"
+                                  },
+                                  "otherwise": {
+                                    "when": {
+                                      "condition": {
+                                        "column": "count_type",
+                                        "op": "eq",
+                                        "value": "pup_count"
+                                      },
+                                      "then": {
+                                        "literal": "3"
+                                      },
+                                      "otherwise": {
+                                        "when": {
+                                          "condition": {
+                                            "column": "count_type",
+                                            "op": "eq",
+                                            "value": "unk_female_count"
+                                          },
+                                          "then": {
+                                            "literal": "1"
+                                          },
+                                          "otherwise": {
+                                            "when": {
+                                              "condition": {
+                                                "column": "count_type",
+                                                "op": "eq",
+                                                "value": "unk_male_count"
+                                              },
+                                              "then": {
+                                                "literal": "2"
+                                              },
+                                              "otherwise": {
+                                                "when": {
+                                                  "condition": {
+                                                    "column": "count_type",
+                                                    "op": "eq",
+                                                    "value": "unk_unk_count"
+                                                  },
+                                                  "then": {
+                                                    "literal": "3"
+                                                  },
+                                                  "otherwise": {
+                                                    "literal": null
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "site_code": {
+            "when": {
+              "condition": {
+                "column": "location",
+                "op": "eq",
+                "value": "Core census locations"
+              },
+              "then": {
+                "literal": "1"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "location",
+                    "op": "eq",
+                    "value": "Punta San Telmo"
+                  },
+                  "then": {
+                    "literal": "2"
+                  },
+                  "otherwise": {
+                    "literal": null
+                  }
+                }
+              }
+            }
+          },
+          "scientific_name_id": {
+            "when": {
+              "condition": {
+                "column": "species",
+                "op": "eq",
+                "value": "Hydrurga leptonyx"
+              },
+              "then": {
+                "literal": "urn:lsid:marinespecies.org:taxname:231417"
+              },
+              "otherwise": {
+                "when": {
+                  "condition": {
+                    "column": "species",
+                    "op": "eq",
+                    "value": "Leptonychotes weddellii"
+                  },
+                  "then": {
+                    "literal": "urn:lsid:marinespecies.org:taxname:195932"
+                  },
+                  "otherwise": {
+                    "when": {
+                      "condition": {
+                        "column": "species",
+                        "op": "eq",
+                        "value": "Lobodon carcinophaga"
+                      },
+                      "then": {
+                        "literal": "urn:lsid:marinespecies.org:taxname:231416"
+                      },
+                      "otherwise": {
+                        "when": {
+                          "condition": {
+                            "column": "species",
+                            "op": "eq",
+                            "value": "Mirounga leonina"
+                          },
+                          "then": {
+                            "literal": "urn:lsid:marinespecies.org:taxname:231413"
+                          },
+                          "otherwise": {
+                            "literal": null
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "taxon_rank": {
+            "literal": "Species"
+          },
+          "kingdom": {
+            "literal": "Animalia"
+          },
+          "basis_of_record": {
+            "literal": "HumanObservation"
+          },
+          "identification_references": {
+            "literal": "https://doi.org/10.1016/C2012-0-06919-0"
+          }
+        }
+      },
+      "purpose": "Name the life stage and sex each count column stands for, the census location of each count and the taxon of each species, as the dataset authors describe them.",
+      "uses": [
+        "counts/location",
+        "counts/species",
+        "counts/ad_female_count",
+        "counts/ad_male_count",
+        "counts/ad_unk_count",
+        "counts/juv_female_count",
+        "counts/juv_male_count",
+        "counts/juv_unk_count",
+        "counts/pup_count",
+        "counts/unk_female_count",
+        "counts/unk_male_count",
+        "counts/unk_unk_count"
+      ]
+    },
+    {
+      "id": "identify_count_cells",
+      "operator": "table.derive/1",
+      "inputs": [
+        "described_counts"
+      ],
+      "output": "identified_counts",
+      "parameters": {
+        "expressions": {
+          "site_event_id": {
+            "concat": [
+              {
+                "column": "event_id"
+              },
+              {
+                "literal": "-"
+              },
+              {
+                "column": "site_code"
+              }
+            ]
+          },
+          "occurrence_id": {
+            "concat": [
+              {
+                "column": "count_id"
+              },
+              {
+                "literal": "-"
+              },
+              {
+                "column": "stage_code"
+              },
+              {
+                "literal": "-"
+              },
+              {
+                "column": "sex_code"
+              }
+            ]
+          }
+        }
+      },
+      "purpose": "Identify each count cell by its count record, life stage and sex, and the survey event at its census location.",
+      "uses": [
+        "counts/count_id",
+        "counts/event_id",
+        "counts/location"
+      ]
+    },
+    {
+      "id": "attach_site_event",
+      "operator": "table.join/1",
+      "inputs": [
+        "identified_counts",
+        "site_events"
+      ],
+      "output": "occurrences",
+      "parameters": {
+        "keys": [
+          "site_event_id"
+        ],
+        "cardinality": "m:1",
+        "preserve_left_rows": true,
+        "require_match": true
+      },
+      "purpose": "Attach the survey event of each count; every count must belong to a surveyed census location.",
+      "uses": [
+        "counts/event_id",
+        "events/event_id"
+      ]
+    }
+  ],
+  "outputs": [
+    "site_events",
+    "occurrences"
+  ],
+  "mappings": {
+    "dwca": {
+      "core": {
+        "row_type": "Event",
+        "table": "site_events",
+        "id": "site_event_id",
+        "terms": {
+          "eventID": "site_event_id",
+          "eventDate": "census_date_start",
+          "eventRemarks": "event_remarks",
+          "sampleSizeValue": "census_days",
+          "sampleSizeUnit": "sample_size_unit",
+          "samplingProtocol": "sampling_protocol",
+          "decimalLatitude": "decimal_latitude",
+          "decimalLongitude": "decimal_longitude",
+          "geodeticDatum": "geodetic_datum",
+          "coordinateUncertaintyInMeters": "coordinate_uncertainty_m",
+          "locality": "locality",
+          "locationRemarks": "location_remarks",
+          "higherGeography": "higher_geography",
+          "higherGeographyID": "higher_geography_id",
+          "continent": "continent",
+          "countryCode": "country_code"
+        }
+      },
+      "extensions": [
+        {
+          "row_type": "Occurrence",
+          "table": "occurrences",
+          "id": "site_event_id",
+          "terms": {
+            "occurrenceID": "occurrence_id",
+            "eventID": "site_event_id",
+            "basisOfRecord": "basis_of_record",
+            "scientificName": "species",
+            "vernacularName": "species_common",
+            "scientificNameID": "scientific_name_id",
+            "taxonRank": "taxon_rank",
+            "kingdom": "kingdom",
+            "identificationReferences": "identification_references",
+            "lifeStage": "life_stage",
+            "sex": "sex",
+            "individualCount": "count_value",
+            "dateIdentified": "census_date_start"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -72,6 +72,9 @@ export const ApprovedDatasetMetadata = z.object({
   confirmed_at: z.string().min(1)
 });
 export type DatasetMetadata = z.infer<typeof DatasetMetadataStatus>;
+export type DatasetMetadataContentInfo = z.infer<typeof DatasetMetadataContent>;
+/** The project's dataset description draft: prepared with an example or last saved. */
+export const DatasetMetadataDraft = DatasetMetadataContent.nullable();
 
 export const ErrorEvent = z.object({
   event: z.literal('result'),
@@ -143,6 +146,16 @@ export const SelectedRules = z.object({
   active_rules_sha256: Sha256
 });
 export type RulesTemplateInfo = z.infer<typeof RulesTemplate>;
+
+/** A bundled example: example content, not product (spec 2.12). */
+export const ExampleProject = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  template: RulesTemplate,
+  files: z.record(z.string(), z.string().min(1)),
+  dataset_metadata: z.string().min(1).nullable()
+});
+export type ExampleProjectInfo = z.infer<typeof ExampleProject>;
 
 /** A named person's confirmation of one revision, as recorded by the Engine. */
 const Confirmation = z.object({

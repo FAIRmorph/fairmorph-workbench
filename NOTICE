@@ -2,3 +2,6 @@ FAIRmorph Workbench
 Copyright 2026 Titus Keuler
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The example in examples/cs-phoc contains data of the CS-PHOC dataset by
+Woodman et al., licensed CC0 1.0 by its authors; see examples/cs-phoc/README.md.

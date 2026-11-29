@@ -15,44 +15,66 @@
     ['https://creativecommons.org/licenses/by-nc/4.0/legalcode', 'CC BY-NC 4.0']
   ];
 
+  type CreatorForm = { given_name: string; surname: string; organization: string; orcid: string };
+  const emptyCreator = (): CreatorForm => ({ given_name: '', surname: '', organization: '', orcid: '' });
+
   let title = $state('');
   let abstractText = $state('');
+  let language = $state('');
   let license = $state('');
-  let creator = $state({ given_name: '', surname: '', organization: '', orcid: '' });
+  let creators = $state<CreatorForm[]>([emptyCreator()]);
   let contactIsCreator = $state(true);
   let contact = $state({ given_name: '', surname: '', email: '' });
   let edited = $state(false);
 
   let approved = $derived(wb.dataset?.status === 'approved' ? wb.dataset : null);
+  /** A draft prepared with an example is shown until a description is confirmed. */
+  let prepared = $derived(!approved && !!wb.datasetDraft);
   let validTitle = $derived(title.trim().length >= 5 && title.trim().length <= 255);
   let hasCreator = $derived(!!approved?.metadata.creators?.length);
 
-  /** Show the confirmed description again; nothing is filled in for the person. */
+  function samePerson(a: PersonInfo | undefined, b: PersonInfo | undefined): boolean {
+    const key = (p?: PersonInfo) => [p?.given_name, p?.surname, p?.organization, p?.email, p?.orcid].map(v => v ?? '').join('|');
+    return !!a && !!b && key(a) === key(b);
+  }
+
+  /** Show the confirmed description, or the one prepared with an example; nothing else is filled in. */
   $effect(() => {
-    const metadata = approved?.metadata;
+    const metadata = approved?.metadata ?? wb.datasetDraft;
     title = metadata?.title ?? '';
     abstractText = metadata?.abstract ?? '';
+    language = metadata?.language ?? '';
     license = metadata?.license ?? '';
-    const savedCreator = metadata?.creators?.[0];
+    creators = metadata?.creators?.length
+      ? metadata.creators.map(p => ({
+          given_name: p.given_name ?? '', surname: p.surname, organization: p.organization ?? '', orcid: p.orcid ?? ''
+        }))
+      : [emptyCreator()];
     const savedContact = metadata?.contacts?.[0];
-    creator = {
-      given_name: savedCreator?.given_name ?? '', surname: savedCreator?.surname ?? '',
-      organization: savedCreator?.organization ?? '', orcid: savedCreator?.orcid ?? ''
-    };
-    contactIsCreator = !savedContact || JSON.stringify(savedContact) === JSON.stringify(savedCreator);
+    contactIsCreator = !savedContact || samePerson(savedContact, metadata?.creators?.[0]);
     contact = { given_name: savedContact?.given_name ?? '', surname: savedContact?.surname ?? '', email: savedContact?.email ?? '' };
     edited = false;
   });
 
-  function people(person: PersonInfo): PersonInfo[] {
-    return person.surname.trim() ? [person] : [];
+  function named(people: PersonInfo[]): PersonInfo[] {
+    return people.filter(person => person.surname.trim());
+  }
+
+  function addCreator() {
+    creators = [...creators, emptyCreator()];
+    edited = true;
+  }
+
+  function removeCreator(index: number) {
+    creators = creators.filter((_, i) => i !== index);
+    edited = true;
   }
 
   async function confirm() {
-    const creators = people(creator);
+    const people = named(creators);
     await wb.confirmDataset({
-      title, abstract_text: abstractText, license: license || null,
-      creators, contacts: contactIsCreator ? creators : people(contact)
+      title, abstract_text: abstractText, language: language.trim() || null, license: license || null,
+      creators: people, contacts: contactIsCreator ? people.slice(0, 1) : named([contact])
     });
   }
 </script>
@@ -61,29 +83,36 @@
   <h2 id="export-title">{t.export.heading} <Badge label="partial" /></h2>
 
   <section aria-labelledby="dataset-title" class="inner">
-    <h3 id="dataset-title">{t.export.datasetHeading}</h3>
+    <h3 id="dataset-title">{t.export.datasetHeading}{#if prepared} <Badge label="prepared" />{/if}</h3>
     <p class="note">{t.export.datasetText}</p>
     <p class="status" class:done={!!approved}>
-      {approved ? t.export.datasetConfirmed(approved.confirmed_by, when(approved.confirmed_at)) : t.export.datasetNone}</p>
+      {approved ? t.export.datasetConfirmed(approved.confirmed_by, when(approved.confirmed_at))
+        : prepared ? t.export.datasetPrepared : t.export.datasetNone}</p>
     <div class="form" oninput={() => (edited = true)} onchange={() => (edited = true)}>
       <label for="title">{t.export.title}<Required /></label>
       <input id="title" type="text" required bind:value={title} maxlength="255" disabled={!!wb.busy} />
       <label for="abstract">{t.export.abstract}</label>
       <textarea id="abstract" rows="3" bind:value={abstractText} disabled={!!wb.busy}></textarea>
+      <label for="language">{t.export.language}</label>
+      <input id="language" type="text" bind:value={language} maxlength="3" disabled={!!wb.busy} />
       <label for="license">{t.export.license}</label>
       <select id="license" bind:value={license} disabled={!!wb.busy}>
         <option value="">{t.export.noLicense}</option>
         {#each LICENSES as [url, name] (url)}<option value={url}>{name}</option>{/each}
       </select>
-      <fieldset>
-        <legend>{t.export.creator}</legend>
-        <div class="pair">
-          <label>{t.export.givenName}<input type="text" bind:value={creator.given_name} disabled={!!wb.busy} /></label>
-          <label>{t.export.surname}<Required /><input type="text" required bind:value={creator.surname} disabled={!!wb.busy} /></label>
-        </div>
-        <label>{t.export.organization}<input type="text" bind:value={creator.organization} disabled={!!wb.busy} /></label>
-        <label>{t.export.orcid}<input type="text" bind:value={creator.orcid} disabled={!!wb.busy} /></label>
-      </fieldset>
+      {#each creators as creator, index (index)}
+        <fieldset>
+          <legend>{t.export.creatorNumber(index + 1, creators.length)}</legend>
+          <div class="pair">
+            <label>{t.export.givenName}<input type="text" bind:value={creator.given_name} disabled={!!wb.busy} /></label>
+            <label>{t.export.surname}<Required /><input type="text" required bind:value={creator.surname} disabled={!!wb.busy} /></label>
+          </div>
+          <label>{t.export.organization}<input type="text" bind:value={creator.organization} disabled={!!wb.busy} /></label>
+          <label>{t.export.orcid}<input type="text" bind:value={creator.orcid} disabled={!!wb.busy} /></label>
+          {#if creators.length > 1}<button onclick={() => removeCreator(index)} disabled={!!wb.busy}>{t.export.removeCreator}</button>{/if}
+        </fieldset>
+      {/each}
+      <button onclick={addCreator} disabled={!!wb.busy}>{t.export.addCreator}</button>
       <label class="inline"><input type="checkbox" bind:checked={contactIsCreator} disabled={!!wb.busy} /> {t.export.contactIsCreator}</label>
       {#if !contactIsCreator}
         <fieldset>

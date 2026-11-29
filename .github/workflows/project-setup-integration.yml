@@ -10,6 +10,9 @@ on:
       - 'src/routes/+page.svelte'
       - 'scripts/test-project-setup.mjs'
       - 'scripts/test-run-export.mjs'
+      - 'scripts/test-example.mjs'
+      - 'scripts/sync-example.mjs'
+      - 'examples/**'
       - '.github/workflows/project-setup-integration.yml'
       - 'ENGINE_REVISION'
   workflow_dispatch:
@@ -26,13 +29,23 @@ jobs:
       - name: Read pinned Engine revision
         id: engine-pin
         shell: bash
-        run: echo "sha=$(tr -d '[:space:]' < workbench/ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "sha=$(tr -d '[:space:]' < workbench/ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
+          echo "example=$(node -p "require('./workbench/examples/cs-phoc/example.json').source.revision")" >> "$GITHUB_OUTPUT"
       - name: Checkout pinned Engine
         uses: actions/checkout@v4
         with:
           repository: FAIRmorph/fairmorph-engine
           ref: ${{ steps.engine-pin.outputs.sha }}
           path: engine
+      - name: Checkout Validations at the example's source commit
+        uses: actions/checkout@v4
+        with:
+          repository: FAIRmorph/fairmorph-validations
+          ref: ${{ steps.engine-pin.outputs.example }}
+          path: validations
+          fetch-depth: 0
+          persist-credentials: false
       - name: Install Python
         uses: actions/setup-python@v5
         with:
@@ -53,3 +66,11 @@ jobs:
         env:
           FAIRMORPH_ENGINE_PYTHON: python
         run: node scripts/test-run-export.mjs
+      - name: Bundled example equals the Validations example kit
+        working-directory: workbench
+        run: node scripts/sync-example.mjs --check --validations ../validations
+      - name: Exercise the bundled example with both answers
+        working-directory: workbench
+        env:
+          FAIRMORPH_ENGINE_PYTHON: python
+        run: node scripts/test-example.mjs
