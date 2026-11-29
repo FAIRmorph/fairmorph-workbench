@@ -5,7 +5,7 @@
   "version": "0.1.4",
   "private": true,
   "type": "module",
-  "description": "Local-first Svelte/Tauri proof-of-concept desktop interface for FAIRmorph Engine projects, source imports, technical pipelines, RUN verification and dataset-title review.",
+  "description": "Local-first Svelte/Tauri proof-of-concept desktop app for FAIRmorph: a project from a prepared rule file, questions about open fields, confirmed decisions, verified RUNs with a value audit and a Darwin Core Archive with EML, all processed by the FAIRmorph Engine.",
   "shortDescription": "Local-first desktop UI for FAIRmorph Engine",
   "author": {
     "name": "FAIRmorph Team",
@@ -44,11 +44,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tanstack/svelte-table": "^9.3.1",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
-    "@xyflow/svelte": "^1.7.0",
-    "lucide-svelte": "^1.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
