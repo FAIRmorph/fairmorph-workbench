@@ -37,10 +37,10 @@
   }
 </script>
 
-<section aria-labelledby="start-title">
+<section aria-labelledby="start-title" class="start">
   <h2 id="start-title">{t.start.heading}</h2>
   <p class="lead">{t.start.intro}</p>
-  <div class="person"><PersonName id="start-person" required /></div>
+  <PersonName id="start-person" required />
 </section>
 
 <div class="cards">
@@ -84,8 +84,9 @@
 </div>
 
 <style>
-  .lead { font-size: .9rem; line-height: 1.45; color: var(--muted); max-width: 70ch; margin: 0 0 .75rem; }
-  .person { max-width: 24rem; }
+  .lead { font-size: .9rem; line-height: 1.45; color: var(--muted); max-width: 70ch; margin: 0 0 .6rem; }
+  .start { padding: .9rem 1.25rem .6rem; }
+  .start h2 { font-size: 1.05rem; margin-bottom: .25rem; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
   .row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem; }
   .row button { margin: 0; }

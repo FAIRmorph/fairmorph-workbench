@@ -47,9 +47,9 @@ export const en = {
   person: {
     label: 'Your name',
     required: 'required',
-    hint: 'Recorded with every confirmation you give.',
-    needed: 'Needed for every confirmation you give.',
-    local: 'Stays on this computer: no cloud upload, no processing outside your computer.'
+    hint: 'Your name goes with every confirmation, so it is clear who decided what.',
+    needed: 'Please enter it before you start – every confirmation carries your name.',
+    local: 'It stays on your computer: nothing is uploaded or processed elsewhere.'
   },
   start: {
     heading: 'Start',

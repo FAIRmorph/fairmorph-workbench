@@ -92,7 +92,7 @@
   .facts dt { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
   .facts dd { margin: .1rem 0 0; font-size: .95rem; overflow-wrap: anywhere; }
   .head-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-  .poc { margin: 0; max-width: 30rem; padding: .45rem .8rem; border-radius: 6px; background: #b91c1c; color: #fff; font-size: .8rem; font-weight: 600; line-height: 1.35; }
+  .poc { margin: 0 0 0 auto; max-width: 21rem; padding: .35rem .7rem; border-radius: 6px; background: #b91c1c; color: #fff; font-size: .75rem; font-weight: 600; line-height: 1.35; }
   .layout { max-width: 1180px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
   .layout.with-steps { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
   aside { position: sticky; top: 1rem; }

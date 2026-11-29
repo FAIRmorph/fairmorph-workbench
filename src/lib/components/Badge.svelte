@@ -8,7 +8,7 @@
 <span class="badge {label}" title={hints[label]}>{t.labels[label]}</span>
 
 <style>
-  .badge { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .02em; border-radius: 999px; padding: .1rem .5rem; vertical-align: middle; white-space: nowrap; border: 1px solid; }
+  .badge { display: inline-block; font-size: .62rem; font-weight: 600; letter-spacing: .03em; line-height: 1.4; border-radius: 999px; padding: 0 .4rem; vertical-align: middle; white-space: nowrap; border: 1px solid; }
   .real { color: #166534; background: #f0fdf4; border-color: #86efac; }
   .prepared { color: #1e40af; background: #eff6ff; border-color: #93c5fd; }
   .partial { color: #92400e; background: #fffbeb; border-color: #fcd34d; }
