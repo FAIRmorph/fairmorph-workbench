@@ -17,12 +17,12 @@ The [v0.1.2 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releas
 | Task | Status | Details |
 | --- | --- | --- |
 | Connect to the Engine | Demonstrated | Local process handshake and connection status |
-| Create or open a project | Demonstrated | New local project folder; existing folders are never overwritten |
+| Create or open a project | Demonstrated | New local project folder, from the bundled example or your own files; existing folders are never overwritten |
 | Import files | Demonstrated | Original files stay unchanged; the app shows each file's checksum |
 | Approve and run a rule file | Demonstrated | A new project starts from a prepared rule file and one original per input; the app shows its field definitions, steps and Darwin Core mapping as readable answers, you approve them as a whole by name and run it |
 | Result and audit | Demonstrated | The verified RUN in plain words – per confirmed field how many zeros were kept as zero, how many missing cells were kept as missing and which answer revision was used – and an audit view with counts per field and step and every changed, rejected or out-of-limit value with file, row, column and the value before and after |
 | Check integrity | Demonstrated | Every RUN shown is recomputed from the unchanged originals and verified; the list of RUNs checks each RUN's checksums |
-| Dataset metadata | Demonstrated | Enter and confirm a versioned title, creator, contact, abstract and licence |
+| Dataset metadata | Demonstrated | Enter and confirm a versioned title, creators, contact, abstract, language and licence; the example brings a prepared description for you to check and confirm |
 | Answer the questions for one field | Demonstrated | For a field left open in a prepared rule file: the app shows how many cells hold `0`, how many are empty and sample values, offers no suggested answer, and records your answers (meaning, zero, empty cells, type, limits) as a new rule file revision that you confirm. An empty cell either stays missing or, if you answer "none present", is read as `0` – a confirmed conversion whose every cell the audit lists |
 | Change an answer and run again | Demonstrated | A changed answer produces a new rule file revision and, once confirmed, a new RUN; earlier RUNs stay unchanged, and the list of RUNs shows each one with its answer revisions |
 | Guided questions about field meanings, units and missing values for any field | Planned | Core of the funded development phase |
@@ -33,28 +33,9 @@ The [v0.1.2 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releas
 
 The Workbench runs offline. It has no account, no telemetry, no automatic update check and loads no remote fonts or scripts. Nothing leaves your computer unless you export it yourself.
 
-## Try it in five minutes
+## Try it in ten minutes
 
-Create two small CSVs outside the project folder:
-
-**`events.csv`**
-
-```csv
-id,date
-1,2026-01-01
-2,2026-01-02
-```
-
-**`counts.csv`**
-
-```csv
-id,event_id,count
-1,1,0
-2,1,4
-3,2,
-```
-
-Enter your name, choose **New project** with the rule file from the [user guide](docs/USER-GUIDE.md#3-create-a-project) and one file per input, then follow the steps: answer the questions about `count`, approve the prepared decisions, run, read the result and the audit, and change the answer for empty cells to see a second run with exactly one converted cell. The source files stay untouched.
+Enter your name, click **Start with the example** under **New project**, choose a name and a location and create the project. The example is the published CS-PHOC seal census (CC0) with a prepared rule file in which `pup_count` is left open ([details](examples/cs-phoc/README.md)). Then follow the steps: answer the questions about `pup_count`, approve the prepared decisions, run, read the result and the audit, confirm the prepared dataset description and save a Darwin Core Archive, and change the answer for empty cells to see a second run with exactly 200 converted cells. The original files stay untouched.
 
 ## Develop
 
@@ -68,7 +49,7 @@ pnpm test:rust
 pnpm tauri dev
 ```
 
-With a compatible Engine installed, `node scripts/test-project-setup.mjs` runs an integration test with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system.
+With a compatible Engine installed, `node scripts/test-example.mjs` runs the bundled example with both answers through the Engine, and `node scripts/test-project-setup.mjs` and `node scripts/test-run-export.mjs` run integration tests with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system.
 
 ## Documentation
 

@@ -1,0 +1,52 @@
+{
+  "schema_version": "fairmorph.dataset-metadata/1",
+  "title": "CS-PHOC: weekly census counts of Southern Ocean phocids at Cape Shirreff, Livingston Island",
+  "abstract": "The Cape Shirreff Phocid Census (CS-PHOC) dataset is part of long-term monitoring efforts at Cape Shirreff, Livingston Island. The National Oceanic and Atmospheric Administration (NOAA) United States Antarctic Marine Living Resources Program (U.S. AMLR) and the Chilean Antarctic Institute (INACH) have conducted synoptic, weekly counts of Southern Ocean phocids hauled out on Cape Shirreff during most austral summers since 1997-98. These census data, which will continue to be collected by the U.S. AMLR program and thus updated yearly, provide a rare and valuable source of information about changes in population trends and area use by Southern Ocean phocids in a climate change hot spot.",
+  "language": "en",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+  "creators": [
+    {
+      "given_name": "Samuel M.",
+      "surname": "Woodman",
+      "organization": "U.S Antarctic Marine Living Resources Program, Southwest Fisheries Science Center, NOAA Fisheries",
+      "orcid": "0000-0001-6071-8186"
+    },
+    {
+      "given_name": "Renato",
+      "surname": "Borras-Chavez",
+      "organization": "Department of Biology, Baylor University; Chilean Antarctic Institute (INACH)",
+      "orcid": "0000-0002-6415-2121"
+    },
+    {
+      "given_name": "Michael E.",
+      "surname": "Goebel",
+      "organization": "U.S Antarctic Marine Living Resources Program, Southwest Fisheries Science Center, NOAA Fisheries; Department of Ecology and Evolutionary Biology, The University of California at Santa Cruz",
+      "orcid": "0000-0001-6664-8684"
+    },
+    {
+      "given_name": "Daniel",
+      "surname": "Torres",
+      "organization": "Chilean Antarctic Institute (INACH)"
+    },
+    {
+      "given_name": "Anelio",
+      "surname": "Aguayo",
+      "organization": "Chilean Antarctic Institute (INACH)"
+    },
+    {
+      "given_name": "Douglas J.",
+      "surname": "Krause",
+      "organization": "U.S Antarctic Marine Living Resources Program, Southwest Fisheries Science Center, NOAA Fisheries",
+      "orcid": "0000-0002-2517-3106"
+    }
+  ],
+  "contacts": [
+    {
+      "given_name": "Samuel M.",
+      "surname": "Woodman",
+      "organization": "U.S Antarctic Marine Living Resources Program, Southwest Fisheries Science Center, NOAA Fisheries",
+      "orcid": "0000-0001-6071-8186"
+    }
+  ],
+  "parent_revision_sha256": null
+}

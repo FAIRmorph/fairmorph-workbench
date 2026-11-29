@@ -95,6 +95,10 @@ jobs:
         working-directory: fairmorph-workbench
         run: pnpm install --frozen-lockfile
 
+      - name: Check the bundled example against its recorded checksums
+        working-directory: fairmorph-workbench
+        run: node scripts/sync-example.mjs --check
+
       - name: Bundle Engine (PyInstaller)
         working-directory: fairmorph-workbench
         run: python scripts/bundle_engine.py
@@ -127,6 +131,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $staging, $output | Out-Null
           Copy-Item 'src-tauri/target/release/fairmorph-workbench.exe' $staging
           Copy-Item 'src-tauri/engine' $staging -Recurse
+          Copy-Item 'examples' $staging -Recurse
           $zip = Join-Path $output 'FAIRmorph-Workbench-windows-portable.zip'
           Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip -Force
           $verify = Join-Path $env:RUNNER_TEMP 'fairmorph-portable-verify'
@@ -134,6 +139,7 @@ jobs:
           if (-not (Test-Path (Join-Path $verify 'fairmorph-workbench.exe'))) { throw 'Workbench executable missing from portable ZIP' }
           $engine = Join-Path $verify 'engine/fairmorph-engine.exe'
           if (-not (Test-Path $engine)) { throw 'Engine executable missing from portable ZIP' }
+          if (-not (Test-Path (Join-Path $verify 'examples/cs-phoc/example.json'))) { throw 'Example missing from portable ZIP' }
           & $engine poc --records 2 | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'Portable engine smoke test failed' }
 

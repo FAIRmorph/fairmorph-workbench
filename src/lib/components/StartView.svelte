@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RulesTemplateInfo } from '$lib/engine-protocol';
+  import type { ExampleProjectInfo, RulesTemplateInfo } from '$lib/engine-protocol';
   import { t } from '$lib/i18n';
   import { canCreateProject, projectTarget, sourceFileName } from '$lib/project-setup';
   import { workbench as wb } from '$lib/workbench.svelte';
@@ -11,6 +11,7 @@
   let parent = $state('');
   let template = $state<RulesTemplateInfo | null>(null);
   let files = $state<Record<string, string>>({});
+  let example = $state<ExampleProjectInfo | null>(null);
   let target = $derived(projectTarget(parent, name));
   let named = $derived(!!wb.person.trim());
   let ready = $derived(named && canCreateProject(name, parent, template?.inputs, files));
@@ -25,7 +26,15 @@
     if (chosen) {
       template = chosen;
       files = {};
+      example = null;
     }
+  }
+
+  /** Fill in the example's rule file and files; name and location stay the person's choice. */
+  function useExample(chosen: ExampleProjectInfo) {
+    example = chosen;
+    template = chosen.template;
+    files = { ...chosen.files };
   }
 
   async function chooseFile(input: string, format: string) {
@@ -34,7 +43,7 @@
   }
 
   function create() {
-    if (template && ready) wb.createProject({ name, parent, template, files });
+    if (template && ready) wb.createProject({ name, parent, template, files, example });
   }
 </script>
 
@@ -55,6 +64,12 @@
   <section aria-labelledby="new-title">
     <h3 id="new-title">{t.start.newHeading} <Badge label="demonstrated" /></h3>
     <p class="note">{t.start.newText}</p>
+    {#each wb.examples as item (item.id)}
+      <div class="example">
+        <button onclick={() => useExample(item)} disabled={!!wb.busy}>{t.start.useExample}</button>
+        <p class="note">{t.start.exampleText(item.title)}</p>
+      </div>
+    {/each}
     <label for="new-name">{t.start.name}<Required /></label>
     <input id="new-name" type="text" required bind:value={name} disabled={!!wb.busy} />
     <span class="label">{t.start.location}<Required /></span>
@@ -65,6 +80,7 @@
     {#if target}<p class="note">{t.start.folderPreview(target)}</p>{/if}
 
     <span class="label">{t.start.rulesFile}<Required /> <Badge label="prepared" /></span>
+    {#if example}<p class="note">{t.start.fromExample(example.title)}{example.dataset_metadata ? ' ' + t.start.exampleDataset : ''}</p>{/if}
     <p class="note">{t.start.rulesHint}</p>
     <div class="row">
       <button onclick={chooseRules} disabled={!!wb.busy}>{t.start.chooseRules}</button>
@@ -91,5 +107,8 @@
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
   .row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem; }
   .row button { margin: 0; }
+  .example { border: 1px solid #93c5fd; background: #eff6ff; border-radius: 6px; padding: .6rem .75rem; margin-bottom: .75rem; }
+  .example button { margin: 0 0 .35rem; }
+  .example .note { margin: 0; }
   .label { display: block; font-weight: 600; margin: .5rem 0 .4rem; }
 </style>
