@@ -35,7 +35,7 @@ function cli(command, args = [], success = true) {
   assert.equal(last.status, success ? 'success' : 'error',
     `${command}: ${result.stderr || last.message}`);
   assert.equal(result.status === 0, success, `Process exit code for ${command}`);
-  return success ? last.data : last.message;
+  return success ? last.data : last;
 }
 
 try {
@@ -43,7 +43,7 @@ try {
   assert.equal(created.project_path, project);
   assert.match(created.project_id, /^[0-9a-f-]{36}$/);
   assert.equal(JSON.parse(readFileSync(join(project, 'project.json')))['name'], 'Synthetic Test');
-  assert.match(cli('run-pipeline', ['--project', project], false), /mapping|pipeline/i);
+  assert.match(cli('run', ['--project', project], false).message, /rule file|select-rules/i);
 
   const imported = {};
   for (const [role, source] of [['events', events], ['counts', counts]]) {
@@ -68,44 +68,78 @@ try {
     .filter(name => /^[a-f0-9]{64}$/.test(String(name).split('/').at(-1)));
   assert.equal(stored.length, 2);
 
-  // The Workbench only fills the explicitly selected source bindings.
-  // No scientific metadata/field mapping is injected.
+  // The Workbench only fills the explicitly selected source bindings of a prepared
+  // rule file. It changes no field definition and injects no scientific value.
+  const originalFields = [{
+    resource: 'events', name: 'date', type: 'date',
+    description: 'Survey date', fairmorph: { status: 'defined' }
+  }, {
+    resource: 'counts', name: 'count', type: 'integer',
+    description: 'Prepared, still open question', fairmorph: { status: 'unresolved' }
+  }];
   const originalSteps = [{
     id: 'select_events', operator: 'table.select/1',
     inputs: ['events'], output: 'selected_events',
-    parameters: { columns: ['id', 'date'] }
+    parameters: { columns: ['id', 'date'] },
+    purpose: 'Keep the event identifier and date.', uses: ['events/date']
   }];
   const draft = {
-    schema_version: 'fairmorph.pipeline/1',
+    schema_version: 'fairmorph.rules/1',
     resources: {
       events: { resource_id: imported.events.resource_id, format: 'csv' },
       counts: { resource_id: imported.counts.resource_id, format: 'csv' }
     },
+    fields: originalFields,
     steps: originalSteps,
     outputs: ['selected_events']
   };
-  const draftPath = join(project, 'configurations', 'drafts', 'pipeline-technical.json');
+  const draftPath = join(project, 'configurations', 'drafts', 'rules.json');
   mkdirSync(join(project, 'configurations', 'drafts'), { recursive: true });
   writeFileSync(draftPath, JSON.stringify(draft, null, 2) + '\n');
-  const registered = cli('register-pipeline', [
+  const registered = cli('register-rules', [
     '--project', project, '--definition', draftPath
   ]);
-  assert.match(registered.pipeline_sha256, /^[0-9a-f]{64}$/);
+  assert.match(registered.rules_sha256, /^[0-9a-f]{64}$/);
   const pinned = JSON.parse(readFileSync(join(
-    project, 'configurations', 'pipelines', registered.pipeline_sha256 + '.json'
+    project, 'configurations', 'rules', registered.rules_sha256 + '.json'
   )));
   assert.deepEqual(pinned.steps, originalSteps);
+  assert.deepEqual(pinned.fields, originalFields);
   assert.deepEqual(pinned.resources, draft.resources);
-  assert.match(cli('select-pipeline', [
-    '--project', project, '--pipeline-sha256', '0'.repeat(64)
-  ], false), /missing|pipeline|config/i);
-  const selected = cli('select-pipeline', [
-    '--project', project, '--pipeline-sha256', registered.pipeline_sha256
+
+  // Nothing is confirmed by registration.
+  const shown = cli('show-rules', ['--project', project, '--rules-sha256', registered.rules_sha256]);
+  assert.equal(shown.approval.rule_set.confirmation, null);
+  assert.deepEqual(shown.approval.fields.map(field => [field.key, field.status, field.confirmation]),
+    [['events/date', 'defined', null], ['counts/count', 'unresolved', null]]);
+
+  assert.match(cli('select-rules', [
+    '--project', project, '--rules-sha256', '0'.repeat(64)
+  ], false).message, /missing|rule/i);
+  const selected = cli('select-rules', [
+    '--project', project, '--rules-sha256', registered.rules_sha256
   ]);
-  assert.equal(selected.active_pipeline_sha256, registered.pipeline_sha256);
+  assert.equal(selected.active_rules_sha256, registered.rules_sha256);
   const descriptor = JSON.parse(readFileSync(join(project, 'project.json')));
-  assert.equal(descriptor.active_pipeline_sha256, registered.pipeline_sha256);
-  assert.deepEqual(descriptor.run_ids, []);
+  assert.equal(descriptor.active_rules_sha256, registered.rules_sha256);
+
+  // An unconfirmed rule file never runs; the Engine names what is missing.
+  const refused = cli('run', ['--project', project], false);
+  assert.equal(refused.code, 'approval_required');
+  assert.match(refused.message, /rule set/);
+  assert.match(refused.message, /events\/date/);
+
+  // "Confirm as a whole" confirms the rule set and every defined field, never an open one.
+  const confirmed = cli('confirm-rules', [
+    '--project', project, '--rules-sha256', registered.rules_sha256,
+    '--confirmed-by', 'Synthetic Tester'
+  ]);
+  assert.equal(confirmed.rule_set.confirmation.confirmed_by, 'Synthetic Tester');
+  const byKey = Object.fromEntries(confirmed.fields.map(field => [field.key, field]));
+  assert.equal(byKey['events/date'].confirmation.confirmed_by, 'Synthetic Tester');
+  assert.equal(byKey['counts/count'].confirmation, null);
+
+  assert.deepEqual(JSON.parse(readFileSync(join(project, 'project.json'))).run_ids, []);
   assert.deepEqual(readdirSync(join(project, 'runs')), []);
   assert.deepEqual(readFileSync(events), sourceBytes.get(events));
   assert.deepEqual(readFileSync(counts), sourceBytes.get(counts));
@@ -119,7 +153,7 @@ try {
     'verify-project must not change the project descriptor');
   assert.deepEqual(readdirSync(join(project, 'runs')), [],
     'verify-project must not trigger a RUN');
-  console.log('Project setup integration PASS: init/import/dedupe/register/select/verify; no RUN or source modification');
+  console.log('Project setup integration PASS: init/import/dedupe/register/show/select/approval_required/confirm/verify; no RUN or source modification');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

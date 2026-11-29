@@ -79,7 +79,7 @@ fn execute(app: AppHandle, action: &str, project: Option<&Path>) -> Result<Value
     let mut cmd = engine_command(&app)?;
     match action {
         "handshake" => { cmd.arg("handshake"); }
-        "run-pipeline" | "verify-project" | "show-dataset-metadata" | "stage-dataset-metadata" | "approve-dataset-metadata" => {
+        "run" | "verify-project" | "show-dataset-metadata" | "stage-dataset-metadata" | "approve-dataset-metadata" => {
             let directory = project.ok_or("RUN requires a project")?;
             cmd.arg(action).arg("--project").arg(directory);
         }
@@ -158,7 +158,10 @@ fn execute_command(app: AppHandle, mut cmd: Command) -> Result<Value, String> {
     let result = final_result.ok_or_else(|| format!("Engine returned no result: {diagnostic}"))?;
     if !status.success() || result.get("status").and_then(Value::as_str) != Some("success") {
         let message = result.get("message").and_then(Value::as_str).unwrap_or("Engine failed");
-        return Err(format!("{message}{}", if diagnostic.is_empty() { String::new() } else { format!(": {diagnostic}") }));
+        // A machine-readable Engine error code (e.g. approval_required) prefixes the message.
+        let code = result.get("code").and_then(Value::as_str)
+            .map(|code| format!("{code}: ")).unwrap_or_default();
+        return Err(format!("{code}{message}{}", if diagnostic.is_empty() { String::new() } else { format!(": {diagnostic}") }));
     }
     result.get("data").cloned().ok_or("Engine success has no data".into())
 }
@@ -336,32 +339,46 @@ pub async fn import_project_source(
 
 
 #[derive(serde::Deserialize)]
-pub struct PipelineBinding {
+pub struct ResourceBinding {
     slot: String,
     resource_id: String,
     format: String,
 }
 
-fn technical_pipeline_template(template: &Path) -> Result<Value, String> {
+/// Read a rule file template (`fairmorph.rules/1`). The Engine validates it fully on
+/// registration; this check only keeps unrelated or Engine-owned keys out of a draft.
+fn rules_template(template: &Path) -> Result<Value, String> {
     if !template.is_absolute() || !template.is_file() || template.is_symlink() {
-        return Err("Pipeline template must be an existing regular JSON file".into());
+        return Err("Rule file template must be an existing regular JSON file".into());
     }
     let data: Value = serde_json::from_slice(
-        &fs::read(template).map_err(|e| format!("Cannot read pipeline template: {e}"))?
-    ).map_err(|e| format!("Invalid pipeline JSON: {e}"))?;
-    let obj = data.as_object().ok_or("Pipeline must be a JSON object")?;
-    if obj.keys().any(|key| !matches!(key.as_str(), "schema_version" | "resources" | "steps" | "outputs")) {
-        return Err("MVP accepts technical DAG templates only, without entity/profile metadata".into());
+        &fs::read(template).map_err(|e| format!("Cannot read rule file template: {e}"))?
+    ).map_err(|e| format!("Invalid rule file JSON: {e}"))?;
+    let obj = data.as_object().ok_or("Rule file must be a JSON object")?;
+    if obj.keys().any(|key| !matches!(key.as_str(),
+        "schema_version" | "title" | "resources" | "fields" | "steps" | "outputs")) {
+        return Err("A rule file template may contain only schema_version, title, resources, fields, steps and outputs".into());
     }
-    if data.get("schema_version").and_then(Value::as_str) != Some("fairmorph.pipeline/1") {
-        return Err("Unsupported pipeline schema_version".into());
+    if data.get("schema_version").and_then(Value::as_str) != Some("fairmorph.rules/1") {
+        return Err("Unsupported rule file schema_version; expected fairmorph.rules/1".into());
+    }
+    let fields = data.get("fields").and_then(Value::as_array)
+        .ok_or("Template requires a fields array (it may be empty)")?;
+    if !fields.iter().all(Value::is_object) {
+        return Err("Invalid field definitions".into());
     }
     let steps = data.get("steps").and_then(Value::as_array)
         .filter(|a| !a.is_empty()).ok_or("Template requires a nonempty steps array")?;
     let outputs = data.get("outputs").and_then(Value::as_array)
         .filter(|a| !a.is_empty()).ok_or("Template requires a nonempty outputs array")?;
-    if !steps.iter().all(Value::is_object) || !outputs.iter().all(Value::is_string) {
-        return Err("Invalid technical pipeline steps or outputs".into());
+    if !outputs.iter().all(Value::is_string) {
+        return Err("Invalid rule file outputs".into());
+    }
+    for step in steps {
+        let purpose = step.get("purpose").and_then(Value::as_str).unwrap_or("");
+        if purpose.trim().is_empty() || !step.get("uses").map(Value::is_array).unwrap_or(false) {
+            return Err("Every step needs a readable purpose and the list of fields it uses".into());
+        }
     }
     let resources = data.get("resources").and_then(Value::as_object)
         .filter(|m| !m.is_empty()).ok_or("Template requires declared resource slots")?;
@@ -380,17 +397,17 @@ fn technical_pipeline_template(template: &Path) -> Result<Value, String> {
     Ok(data)
 }
 
-fn configured_pipeline(template: &Path, bindings: &[PipelineBinding]) -> Result<Value, String> {
-    let mut config = technical_pipeline_template(template)?;
+fn configured_rules(template: &Path, bindings: &[ResourceBinding]) -> Result<Value, String> {
+    let mut config = rules_template(template)?;
     let resources = config.get_mut("resources").and_then(Value::as_object_mut)
         .ok_or("Template resources missing")?;
     if bindings.len() != resources.len() {
-        return Err("Every declared pipeline input must be bound exactly once".into());
+        return Err("Every declared resource must be bound exactly once".into());
     }
     let mut seen = std::collections::HashSet::new();
     for binding in bindings {
         if !seen.insert(binding.slot.as_str()) {
-            return Err("Duplicate pipeline input binding".into());
+            return Err("Duplicate resource binding".into());
         }
         if binding.resource_id.trim().is_empty()
             || !matches!(binding.format.as_str(), "csv" | "parquet") {
@@ -404,15 +421,15 @@ fn configured_pipeline(template: &Path, bindings: &[PipelineBinding]) -> Result<
 }
 
 #[tauri::command]
-pub async fn choose_pipeline_template(app: AppHandle) -> Result<Option<Value>, String> {
+pub async fn choose_rules_template(app: AppHandle) -> Result<Option<Value>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let picked = app.dialog().file().add_filter("Pipeline JSON", &["json"])
+        let picked = app.dialog().file().add_filter("Rule file JSON", &["json"])
             .blocking_pick_file();
         match picked {
             None => Ok(None),
             Some(file) => {
                 let path = file.into_path().map_err(|e| e.to_string())?;
-                let config = technical_pipeline_template(&path)?;
+                let config = rules_template(&path)?;
                 let inputs: Vec<Value> = config["resources"].as_object().ok_or("No resources")?
                     .iter().map(|(name, binding)| json!({
                         "name": name, "format": binding["format"]
@@ -421,7 +438,8 @@ pub async fn choose_pipeline_template(app: AppHandle) -> Result<Option<Value>, S
                     "path": path.to_string_lossy(),
                     "inputs": inputs,
                     "outputs": config["outputs"],
-                    "steps": config["steps"].as_array().map(Vec::len).unwrap_or(0)
+                    "steps": config["steps"].as_array().map(Vec::len).unwrap_or(0),
+                    "fields": config["fields"].as_array().map(Vec::len).unwrap_or(0)
                 })))
             }
         }
@@ -429,52 +447,89 @@ pub async fn choose_pipeline_template(app: AppHandle) -> Result<Option<Value>, S
 }
 
 #[tauri::command]
-pub async fn save_project_pipeline_draft(
-    project: String, template: String, bindings: Vec<PipelineBinding>,
+pub async fn save_project_rules_draft(
+    project: String, template: String, bindings: Vec<ResourceBinding>,
 ) -> Result<Value, String> {
     let project = validate_project(&project)?;
     let template = PathBuf::from(&template);
-    let config = configured_pipeline(&template, &bindings)?;
-    atomic_draft_write(&project, "pipeline-technical.json", &config)?;
-    Ok(json!({"path": project.join("configurations/drafts/pipeline-technical.json")
+    let config = configured_rules(&template, &bindings)?;
+    atomic_draft_write(&project, "rules.json", &config)?;
+    Ok(json!({"path": project.join("configurations/drafts/rules.json")
         .to_string_lossy(), "inputs": bindings.len()}))
 }
 
 #[tauri::command]
-pub async fn register_project_pipeline(
+pub async fn register_project_rules(
     app: AppHandle, project: String,
 ) -> Result<Value, String> {
     let project = validate_project(&project)?;
-    let definition = project.join("configurations/drafts/pipeline-technical.json");
+    let definition = project.join("configurations/drafts/rules.json");
     if !definition.is_file() || definition.is_symlink() {
-        return Err("Save the pipeline draft before registration".into());
+        return Err("Save the rule file draft before registration".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = engine_command(&app)?;
-        cmd.arg("register-pipeline").arg("--project").arg(&project)
+        cmd.arg("register-rules").arg("--project").arg(&project)
             .arg("--definition").arg(&definition);
         let result = execute_command(app, cmd)?;
-        if result.get("pipeline_sha256").and_then(Value::as_str).is_none() {
-            return Err("Engine returned no pipeline SHA-256".into());
+        if result.get("rules_sha256").and_then(Value::as_str).is_none() {
+            return Err("Engine returned no rule file SHA-256".into());
         }
         Ok(result)
     }).await.map_err(|e| e.to_string())?
 }
 
+/// Read a registered rule file with the revision and confirmation of the rule set
+/// and of every field. Read-only.
 #[tauri::command]
-pub async fn select_registered_pipeline(
-    app: AppHandle, project: String, pipeline_sha256: String,
+pub async fn show_project_rules(
+    app: AppHandle, project: String, rules_sha256: String,
 ) -> Result<Value, String> {
     let project = validate_project(&project)?;
-    validate_revision_sha(&pipeline_sha256)?;
+    validate_revision_sha(&rules_sha256)?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = engine_command(&app)?;
-        cmd.arg("select-pipeline").arg("--project").arg(&project)
-            .arg("--pipeline-sha256").arg(&pipeline_sha256);
+        cmd.arg("show-rules").arg("--project").arg(&project)
+            .arg("--rules-sha256").arg(&rules_sha256);
+        execute_command(app, cmd)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Confirm the rule file as a whole: its rule set revision and every field revision
+/// that is not unresolved. The person's name is the only value passed.
+#[tauri::command]
+pub async fn confirm_project_rules(
+    app: AppHandle, project: String, rules_sha256: String, confirmed_by: String,
+) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    validate_revision_sha(&rules_sha256)?;
+    let confirmed_by = confirmed_by.trim().to_owned();
+    if confirmed_by.is_empty() {
+        return Err("A confirming person is required".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = engine_command(&app)?;
+        cmd.arg("confirm-rules").arg("--project").arg(&project)
+            .arg("--rules-sha256").arg(&rules_sha256)
+            .arg("--confirmed-by").arg(&confirmed_by);
+        execute_command(app, cmd)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn select_registered_rules(
+    app: AppHandle, project: String, rules_sha256: String,
+) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    validate_revision_sha(&rules_sha256)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = engine_command(&app)?;
+        cmd.arg("select-rules").arg("--project").arg(&project)
+            .arg("--rules-sha256").arg(&rules_sha256);
         let result = execute_command(app, cmd)?;
-        if result.get("active_pipeline_sha256").and_then(Value::as_str)
-            != Some(pipeline_sha256.as_str()) {
-            return Err("Engine did not select the requested pipeline revision".into());
+        if result.get("active_rules_sha256").and_then(Value::as_str)
+            != Some(rules_sha256.as_str()) {
+            return Err("Engine did not select the requested rule file revision".into());
         }
         Ok(result)
     }).await.map_err(|e| e.to_string())?
@@ -496,7 +551,7 @@ pub async fn verify_project(app: AppHandle, project: String) -> Result<Value, St
 #[tauri::command]
 pub async fn run_project(app: AppHandle, project: String) -> Result<Value, String> {
     let project = validate_project(&project)?;
-    tauri::async_runtime::spawn_blocking(move || execute(app, "run-pipeline", Some(&project)))
+    tauri::async_runtime::spawn_blocking(move || execute(app, "run", Some(&project)))
         .await.map_err(|e| e.to_string())?
 }
 
@@ -605,7 +660,7 @@ pub async fn confirm_dataset_metadata(
 
 #[cfg(test)]
 mod tests {
-    use super::{atomic_draft_write, validate_project, new_project_target, resource_role, import_source_path, configured_pipeline, PipelineBinding};
+    use super::{atomic_draft_write, validate_project, new_project_target, resource_role, import_source_path, configured_rules, ResourceBinding};
     use serde_json::json;
 
     #[test]
@@ -624,8 +679,17 @@ mod tests {
     }
 
 
+    fn select_step(uses: serde_json::Value) -> serde_json::Value {
+        json!({
+            "id": "keep", "operator": "table.select/1",
+            "inputs": ["survey"], "output": "selected",
+            "parameters": {"columns": ["id"]},
+            "purpose": "Keep the identifier column.", "uses": uses
+        })
+    }
+
     #[test]
-    fn pipeline_binding_requires_all_explicit_slots_and_preserves_steps() {
+    fn rules_binding_requires_all_explicit_slots_and_preserves_steps_and_fields() {
         let dir = std::env::temp_dir().join(format!(
             "fairmorph-template-test-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
@@ -634,38 +698,39 @@ mod tests {
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("template.json");
         let source = json!({
-            "schema_version": "fairmorph.pipeline/1",
+            "schema_version": "fairmorph.rules/1",
             "resources": {"survey": {"resource_id": "UNBOUND", "format": "csv"}},
-            "steps": [{
-                "id": "keep", "operator": "table.select/1",
-                "inputs": ["survey"], "output": "selected",
-                "parameters": {"columns": ["id"]}
-            }],
+            "fields": [{"resource": "survey", "name": "id", "type": "string",
+                "description": "Record identifier", "fairmorph": {"status": "defined"}}],
+            "steps": [select_step(json!(["survey/id"]))],
             "outputs": ["selected"]
         });
         std::fs::write(&path, serde_json::to_vec(&source).unwrap()).unwrap();
-        let bindings = vec![PipelineBinding {
+        let bindings = vec![ResourceBinding {
             slot: "survey".into(), resource_id: "resource-a".into(), format: "parquet".into()
         }];
-        let compiled = configured_pipeline(&path, &bindings).unwrap();
+        let compiled = configured_rules(&path, &bindings).unwrap();
         assert_eq!(compiled["steps"], source["steps"]);
+        assert_eq!(compiled["fields"], source["fields"]);
         assert_eq!(compiled["resources"]["survey"]["resource_id"], "resource-a");
         assert_eq!(compiled["resources"]["survey"]["format"], "parquet");
-        assert!(configured_pipeline(&path, &[]).is_err());
-        assert!(configured_pipeline(&path, &[PipelineBinding {
+        assert!(configured_rules(&path, &[]).is_err());
+        assert!(configured_rules(&path, &[ResourceBinding {
             slot: "unknown".into(), resource_id: "resource-a".into(), format: "csv".into()
         }]).is_err());
-        let mut scientific = source;
-        scientific["entities"] = json!({});
-        std::fs::write(&path, serde_json::to_vec(&scientific).unwrap()).unwrap();
-        assert!(configured_pipeline(&path, &bindings).is_err());
+        for key in ["entities", "profile_bindings", "parent_sha256"] {
+            let mut extended = source.clone();
+            extended[key] = json!({});
+            std::fs::write(&path, serde_json::to_vec(&extended).unwrap()).unwrap();
+            assert!(configured_rules(&path, &bindings).is_err(), "accepted {key}");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
 
     #[test]
-    fn invalid_pipeline_templates_are_rejected_without_writing_anything() {
-        use super::technical_pipeline_template;
+    fn invalid_rules_templates_are_rejected_without_writing_anything() {
+        use super::rules_template;
         let dir = std::env::temp_dir().join(format!(
             "fairmorph-invalid-template-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
@@ -673,50 +738,57 @@ mod tests {
         ));
         std::fs::create_dir(&dir).unwrap();
         let file = dir.join("template.json");
-        for invalid in [
-            "not json",
-            "[]",
-            r#"{"schema_version":"other","resources":{"events":{"format":"csv"}},"steps":[{}],"outputs":["out"]}"#,
-            r#"{"schema_version":"fairmorph.pipeline/1","resources":{},"steps":[{}],"outputs":["out"]}"#,
-            r#"{"schema_version":"fairmorph.pipeline/1","resources":{"events":{"format":"json"}},"steps":[{}],"outputs":["out"]}"#,
-            r#"{"schema_version":"fairmorph.pipeline/1","resources":{"events":{"format":"csv"}},"steps":[],"outputs":["out"]}"#,
-            r#"{"schema_version":"fairmorph.pipeline/1","resources":{"events":{"format":"csv"}},"steps":[{}],"outputs":["out"],"entities":{}}"#
-        ] {
-            std::fs::write(&file, invalid).unwrap();
-            assert!(technical_pipeline_template(&file).is_err(), "accepted {invalid}");
+        let step = r#"{"id":"s","purpose":"Keep id.","uses":[]}"#;
+        let invalid = [
+            "not json".to_string(),
+            "[]".to_string(),
+            format!(r#"{{"schema_version":"fairmorph.pipeline/1","resources":{{"events":{{"format":"csv"}}}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
+            format!(r#"{{"schema_version":"fairmorph.rules/1","resources":{{}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
+            format!(r#"{{"schema_version":"fairmorph.rules/1","resources":{{"events":{{"format":"json"}}}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
+            r#"{"schema_version":"fairmorph.rules/1","resources":{"events":{"format":"csv"}},"fields":[],"steps":[],"outputs":["out"]}"#.to_string(),
+            format!(r#"{{"schema_version":"fairmorph.rules/1","resources":{{"events":{{"format":"csv"}}}},"steps":[{step}],"outputs":["out"]}}"#),
+            r#"{"schema_version":"fairmorph.rules/1","resources":{"events":{"format":"csv"}},"fields":[],"steps":[{"id":"s","uses":[]}],"outputs":["out"]}"#.to_string(),
+            r#"{"schema_version":"fairmorph.rules/1","resources":{"events":{"format":"csv"}},"fields":[],"steps":[{"id":"s","purpose":"Keep id."}],"outputs":["out"]}"#.to_string(),
+            format!(r#"{{"schema_version":"fairmorph.rules/1","resources":{{"events":{{"format":"csv"}}}},"fields":[],"steps":[{step}],"outputs":["out"],"entities":{{}}}}"#),
+        ];
+        for invalid in invalid {
+            std::fs::write(&file, &invalid).unwrap();
+            assert!(rules_template(&file).is_err(), "accepted {invalid}");
         }
-        assert!(technical_pipeline_template(&dir.join("missing.json")).is_err());
+        assert!(rules_template(&dir.join("missing.json")).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn duplicate_and_incomplete_pipeline_bindings_are_rejected() {
+    fn duplicate_and_incomplete_resource_bindings_are_rejected() {
         let dir = std::env::temp_dir().join(format!(
             "fairmorph-bindings-test-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
                 .unwrap().as_nanos()
         ));
         std::fs::create_dir(&dir).unwrap();
-        let template = dir.join("pipeline.json");
+        let template = dir.join("rules.json");
         std::fs::write(&template, serde_json::to_vec(&json!({
-            "schema_version": "fairmorph.pipeline/1",
+            "schema_version": "fairmorph.rules/1",
             "resources": {"events": {"format": "csv"}, "counts": {"format": "csv"}},
+            "fields": [],
             "steps": [{"id":"combine","operator":"table.join/1",
-                "inputs":["events","counts"],"output":"combined","parameters":{"keys":["id"],"cardinality":"m:1"}}],
+                "inputs":["events","counts"],"output":"combined","parameters":{"keys":["id"],"cardinality":"m:1"},
+                "purpose": "Attach the event of each count.", "uses": []}],
             "outputs": ["combined"]
         })).unwrap()).unwrap();
-        let bind = |slot: &str, format: &str| PipelineBinding {
+        let bind = |slot: &str, format: &str| ResourceBinding {
             slot: slot.into(), resource_id: format!("resource-{slot}"), format: format.into()
         };
-        assert!(configured_pipeline(&template, &[]).is_err());
-        assert!(configured_pipeline(&template, &[bind("events","csv")]).is_err());
-        assert!(configured_pipeline(&template,
+        assert!(configured_rules(&template, &[]).is_err());
+        assert!(configured_rules(&template, &[bind("events","csv")]).is_err());
+        assert!(configured_rules(&template,
             &[bind("events","csv"), bind("events","csv")]).is_err());
-        assert!(configured_pipeline(&template,
+        assert!(configured_rules(&template,
             &[bind("events","csv"), bind("missing","csv")]).is_err());
-        assert!(configured_pipeline(&template,
+        assert!(configured_rules(&template,
             &[bind("events","csv"), bind("counts","json")]).is_err());
-        let valid = configured_pipeline(&template,
+        let valid = configured_rules(&template,
             &[bind("events","csv"), bind("counts","parquet")]).unwrap();
         assert_eq!(valid["resources"]["events"]["resource_id"], "resource-events");
         assert_eq!(valid["resources"]["counts"]["format"], "parquet");
@@ -813,21 +885,21 @@ mod tests {
     }
 
     #[test]
-    fn pipeline_draft_write_preserves_unrelated_immutable_configuration() {
+    fn rules_draft_write_preserves_unrelated_immutable_configuration() {
         let dir = std::env::temp_dir().join(format!(
             "fairmorph-draft-safety-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
                 .unwrap().as_nanos()
         ));
-        std::fs::create_dir_all(dir.join("configurations/pipelines")).unwrap();
-        let pinned = dir.join("configurations/pipelines/immutable.json");
+        std::fs::create_dir_all(dir.join("configurations/rules")).unwrap();
+        let pinned = dir.join("configurations/rules/immutable.json");
         std::fs::write(&pinned, "pinned").unwrap();
-        let draft = json!({"schema_version": "fairmorph.pipeline/1", "resources": {},
-            "steps": [], "outputs": []});
-        atomic_draft_write(&dir, "pipeline-technical.json", &draft).unwrap();
+        let draft = json!({"schema_version": "fairmorph.rules/1", "resources": {},
+            "fields": [], "steps": [], "outputs": []});
+        atomic_draft_write(&dir, "rules.json", &draft).unwrap();
         assert_eq!(std::fs::read_to_string(&pinned).unwrap(), "pinned");
         assert_eq!(serde_json::from_slice::<serde_json::Value>(
-            &std::fs::read(dir.join("configurations/drafts/pipeline-technical.json")).unwrap()
+            &std::fs::read(dir.join("configurations/drafts/rules.json")).unwrap()
         ).unwrap(), draft);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -853,10 +925,10 @@ mod tests {
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));
-        std::fs::create_dir_all(temporary.join("configurations/pipelines")).unwrap();
+        std::fs::create_dir_all(temporary.join("configurations/rules")).unwrap();
         let project_json = temporary.join("project.json");
         std::fs::write(&project_json, "{}").unwrap();
-        let pinned = temporary.join("configurations/pipelines/pinned.json");
+        let pinned = temporary.join("configurations/rules/pinned.json");
         std::fs::write(&pinned, "unchanged").unwrap();
         let validated = validate_project(temporary.to_str().unwrap()).unwrap();
 

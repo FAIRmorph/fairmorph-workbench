@@ -19,7 +19,7 @@ The [v0.1.1 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releas
 | Connect to the Engine | Demonstrated | Local process handshake and connection status |
 | Create or open a project | Demonstrated | New local project folder; existing folders are never overwritten |
 | Import files | Demonstrated | Original files stay unchanged; the app shows each file's checksum |
-| Run a pipeline | Demonstrated | Bind a technical pipeline template to imported files, run it and inspect the result tables |
+| Confirm and run a rule file | Demonstrated | Bind a prepared rule file to imported files, see which field definitions and steps are confirmed, confirm them by name, run it and inspect the result tables and audit counts |
 | Check integrity | Demonstrated | Verify that sources and RUNs are unchanged |
 | Dataset title | Demonstrated | Edit, register and confirm a versioned title |
 | Guided questions about field meanings, units and missing values | Planned | Core of the funded development phase |
@@ -49,7 +49,7 @@ id,count
 2,4
 ```
 
-Choose **New Project**, import both files with the roles `events` and `counts`, select the technical pipeline template from the [user guide](docs/USER-GUIDE.md#3-configure-a-technical-pipeline), start the RUN and verify the project. You get one verified RUN with a two-row result table; the source files stay untouched.
+Choose **New Project**, import both files with the roles `events` and `counts`, select the rule file template from the [user guide](docs/USER-GUIDE.md#3-configure-and-confirm-a-rule-file), confirm it with your name, start the RUN and verify the project. You get one verified RUN with a two-row result table; the source files stay untouched.
 
 ## Develop
 

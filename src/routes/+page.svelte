@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { canInitializeProject, importsReady, pipelineBindingsComplete, runButtonReady, sourceFileName, type SourceFile } from '$lib/project-setup';
+  import { canInitializeProject, importsReady, resourceBindingsComplete, runButtonReady, sourceFileName, type SourceFile } from '$lib/project-setup';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import {
     ApprovedDatasetMetadata, DatasetMetadataStatus, HandshakeResult,
-    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, PipelineTemplate, SavedPipelineDraft, RegisteredPipeline, SelectedPipeline, ProjectVerification, ExistingProjectResources,
-    type DatasetMetadata, type Progress, type RunSummary, type PipelineTemplateInfo, type ProjectVerificationResult, type ExistingProjectResource
+    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, ProjectVerification, ExistingProjectResources, engineErrorCode,
+    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type ProjectVerificationResult, type ExistingProjectResource
   } from '$lib/engine-protocol';
 
   let project = $state('');
@@ -16,25 +16,27 @@
   let setupProject = $state('');
   let setupFiles = $state<SourceFile[]>([]);
   let setupMessage = $state('');
-  let pipelineTemplate = $state<PipelineTemplateInfo | null>(null);
-  let pipelineBindings = $state<Record<string, string>>({});
-  let pipelineFormats = $state<Record<string, 'csv' | 'parquet'>>({});
-  let pipelineSaved = $state(false);
-  let pipelineSha = $state('');
-  let selectedPipelineSha = $state('');
+  let rulesTemplate = $state<RulesTemplateInfo | null>(null);
+  let resourceBindings = $state<Record<string, string>>({});
+  let resourceFormats = $state<Record<string, 'csv' | 'parquet'>>({});
+  let rulesSaved = $state(false);
+  let rulesSha = $state('');
+  let selectedRulesSha = $state('');
+  let rulesApproval = $state<RulesApprovalInfo | null>(null);
+  let rulesConfirmer = $state('');
   let resourceProject = $state('');
   let projectResources = $state<ExistingProjectResource[]>([]);
   let resourcesBusy = $state(false);
   let resourcesMessage = $state('');
   let resourcesError = $state('');
-  let canConfigurePipeline = $derived(!!project.trim() && project.trim() === resourceProject && projectResources.length > 0);
-  let canRunSelectedPipeline = $derived(runButtonReady(project, resourceProject, selectedPipelineSha));
-  let pipelineBusy = $state(false);
-  let pipelineError = $state('');
-  let pipelineMessage = $state('');
-  let bindingsComplete = $derived(pipelineBindingsComplete(pipelineTemplate?.inputs,
+  let canConfigureRules = $derived(!!project.trim() && project.trim() === resourceProject && projectResources.length > 0);
+  let canRunSelectedRules = $derived(runButtonReady(project, resourceProject, selectedRulesSha));
+  let rulesBusy = $state(false);
+  let rulesError = $state('');
+  let rulesMessage = $state('');
+  let bindingsComplete = $derived(resourceBindingsComplete(rulesTemplate?.inputs,
     projectResources.map(resource => ({ imported: true, resourceId: resource.resource_id })),
-    pipelineBindings, pipelineFormats));
+    resourceBindings, resourceFormats));
   let setupBusy = $state(false);
   let setupError = $state('');
   let setupReady = $derived(!!setupProject && setupFiles.some(file => file.imported));
@@ -55,15 +57,16 @@
   let savedDraft = $state(false);
   let currentProject = $state('');
 
-  function invalidatePipeline() {
-    pipelineTemplate = null;
-    pipelineBindings = {};
-    pipelineFormats = {};
-    pipelineSaved = false;
-    pipelineSha = '';
-    selectedPipelineSha = '';
-    pipelineError = '';
-    pipelineMessage = '';
+  function invalidateRules() {
+    rulesTemplate = null;
+    resourceBindings = {};
+    resourceFormats = {};
+    rulesSaved = false;
+    rulesSha = '';
+    selectedRulesSha = '';
+    rulesApproval = null;
+    rulesError = '';
+    rulesMessage = '';
     resourceProject = '';
     projectResources = [];
     resourcesMessage = '';
@@ -101,12 +104,12 @@
       resourcesError = 'Bitte zuerst einen Projektordner auswählen oder einen Projektpfad eintragen.';
       return;
     }
-    if (busy || setupBusy || pipelineBusy || verificationBusy || resourcesBusy) {
+    if (busy || setupBusy || rulesBusy || verificationBusy || resourcesBusy) {
       resourcesError = 'Der Ladevorgang ist derzeit durch eine andere laufende Aktion gesperrt.';
       return;
     }
     resourcesBusy = true;
-    invalidatePipeline();
+    invalidateRules();
     error = '';
     resourcesMessage = 'Importierte Projektressourcen werden eingelesen …';
     try {
@@ -116,7 +119,7 @@
         resourceProject = target;
         const count = result.resources.length;
         resourcesMessage = count > 0
-          ? count + ' importierte Ressource(n) geladen. Die technische Pipeline kann konfiguriert werden.'
+          ? count + ' importierte Ressource(n) geladen. Die Regeldatei kann konfiguriert werden.'
           : 'Das Projekt wurde gelesen, enthält aber noch keine importierten Ressourcen.';
       }
     } catch (e) {
@@ -130,7 +133,7 @@
   }
 
   async function chooseExistingProject() {
-    if (busy || setupBusy || pipelineBusy || verificationBusy || resourcesBusy) return;
+    if (busy || setupBusy || rulesBusy || verificationBusy || resourcesBusy) return;
     error = '';
     try {
       const selected = await invoke<string | null>('choose_existing_project');
@@ -139,7 +142,7 @@
         if (selected !== project.trim()) {
           project = selected;
           invalidateEditor();
-          invalidatePipeline();
+          invalidateRules();
           run = null;
           progress = null;
         }
@@ -192,7 +195,7 @@
       setupProject = created.project_path;
       project = created.project_path;
       invalidateEditor();
-      invalidatePipeline();
+      invalidateRules();
       setupMessage = 'Projekt angelegt. Bitte Originaldateien auswählen und deren Rollen festlegen.';
     } catch (e) {
       setupError = String(e);
@@ -241,94 +244,122 @@
     setupFiles = setupFiles.filter(file => file.path !== path || file.imported);
   }
 
-  async function chooseTechnicalTemplate() {
-    if (!canConfigurePipeline || busy || setupBusy || pipelineBusy || resourcesBusy) return;
-    pipelineBusy = true;
-    pipelineError = '';
-    pipelineMessage = '';
+  async function chooseRulesTemplate() {
+    if (!canConfigureRules || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
+    rulesMessage = '';
     try {
-      const result = await invoke<unknown | null>('choose_pipeline_template');
+      const result = await invoke<unknown | null>('choose_rules_template');
       if (result) {
-        const template = PipelineTemplate.parse(result);
-        pipelineTemplate = template;
-        pipelineBindings = {};
-        pipelineFormats = Object.fromEntries(
+        const template = RulesTemplate.parse(result);
+        rulesTemplate = template;
+        resourceBindings = {};
+        resourceFormats = Object.fromEntries(
           template.inputs.map(input => [input.name, input.format])
         );
-        pipelineSaved = false;
-        pipelineSha = '';
-        selectedPipelineSha = '';
+        rulesSaved = false;
+        rulesSha = '';
+        selectedRulesSha = '';
+        rulesApproval = null;
       }
     } catch (e) {
-      pipelineError = String(e);
+      rulesError = String(e);
     } finally {
-      pipelineBusy = false;
+      rulesBusy = false;
     }
   }
 
-  function resetPipelineDraft() {
-    pipelineSaved = false;
-    pipelineSha = '';
-    selectedPipelineSha = '';
-    pipelineMessage = '';
+  function resetRulesDraft() {
+    rulesSaved = false;
+    rulesSha = '';
+    selectedRulesSha = '';
+    rulesApproval = null;
+    rulesMessage = '';
   }
 
-  async function saveTechnicalPipeline() {
-    if (!pipelineTemplate || !bindingsComplete || !canConfigurePipeline || busy || setupBusy || pipelineBusy || resourcesBusy) return;
-    pipelineBusy = true;
-    pipelineError = '';
+  async function saveRulesDraft() {
+    if (!rulesTemplate || !bindingsComplete || !canConfigureRules || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
     try {
-      const bindings = pipelineTemplate.inputs.map(input => ({
+      const bindings = rulesTemplate.inputs.map(input => ({
         slot: input.name,
-        resource_id: pipelineBindings[input.name],
-        format: pipelineFormats[input.name]
+        resource_id: resourceBindings[input.name],
+        format: resourceFormats[input.name]
       }));
-      SavedPipelineDraft.parse(await invoke('save_project_pipeline_draft', {
+      SavedRulesDraft.parse(await invoke('save_project_rules_draft', {
         project: resourceProject,
-        template: pipelineTemplate.path,
+        template: rulesTemplate.path,
         bindings
       }));
-      pipelineSaved = true;
-      pipelineMessage = 'Technische Pipeline-Konfiguration als bearbeitbarer Projekt-Draft gespeichert.';
+      rulesSaved = true;
+      rulesMessage = 'Regeldatei als bearbeitbarer Projekt-Entwurf gespeichert.';
     } catch (e) {
-      pipelineError = String(e);
+      rulesError = String(e);
     } finally {
-      pipelineBusy = false;
+      rulesBusy = false;
     }
   }
 
-  async function registerTechnicalPipeline() {
-    if (!pipelineSaved || !canConfigurePipeline || busy || setupBusy || pipelineBusy || resourcesBusy) return;
-    pipelineBusy = true;
-    pipelineError = '';
+  async function registerRules() {
+    if (!rulesSaved || !canConfigureRules || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
     try {
-      const registered = RegisteredPipeline.parse(await invoke('register_project_pipeline', {
+      const registered = RegisteredRules.parse(await invoke('register_project_rules', {
         project: resourceProject
       }));
-      pipelineSha = registered.pipeline_sha256;
-      pipelineMessage = 'Unveränderliche Pipeline-Revision registriert. Zur Ausführung noch explizit auswählen.';
+      rulesSha = registered.rules_sha256;
+      rulesApproval = await readRulesStatus(resourceProject, rulesSha);
+      rulesMessage = 'Unveränderliche Regeldatei registriert. Nichts ist bestätigt; vor dem RUN muss eine Person sie bestätigen.';
     } catch (e) {
-      pipelineError = String(e);
+      rulesError = String(e);
     } finally {
-      pipelineBusy = false;
+      rulesBusy = false;
     }
   }
 
-  async function selectTechnicalPipeline() {
-    if (!pipelineSha || !canConfigurePipeline || busy || setupBusy || pipelineBusy || resourcesBusy) return;
-    pipelineBusy = true;
-    pipelineError = '';
+  async function readRulesStatus(target: string, sha: string): Promise<RulesApprovalInfo> {
+    const status = RulesStatus.parse(await invoke('show_project_rules', {
+      project: target, rulesSha256: sha
+    }));
+    return status.approval;
+  }
+
+  async function confirmRules() {
+    if (!rulesSha || !rulesConfirmer.trim() || !canConfigureRules || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
     try {
-      const selected = SelectedPipeline.parse(await invoke('select_registered_pipeline', {
+      rulesApproval = RulesApproval.parse(await invoke('confirm_project_rules', {
         project: resourceProject,
-        pipelineSha256: pipelineSha
+        rulesSha256: rulesSha,
+        confirmedBy: rulesConfirmer.trim()
       }));
-      selectedPipelineSha = selected.active_pipeline_sha256;
-      pipelineMessage = 'Technische Pipeline aktiv. Ein RUN wird nicht automatisch gestartet.';
+      rulesMessage = 'Regelsatz und alle definierten Felder ausdrücklich bestätigt.';
     } catch (e) {
-      pipelineError = String(e);
+      rulesError = String(e);
     } finally {
-      pipelineBusy = false;
+      rulesBusy = false;
+    }
+  }
+
+  async function selectRules() {
+    if (!rulesSha || !canConfigureRules || busy || setupBusy || rulesBusy || resourcesBusy) return;
+    rulesBusy = true;
+    rulesError = '';
+    try {
+      const selected = SelectedRules.parse(await invoke('select_registered_rules', {
+        project: resourceProject,
+        rulesSha256: rulesSha
+      }));
+      selectedRulesSha = selected.active_rules_sha256;
+      rulesMessage = 'Regeldatei aktiv. Ein RUN wird nicht automatisch gestartet.';
+    } catch (e) {
+      rulesError = String(e);
+    } finally {
+      rulesBusy = false;
     }
   }
 
@@ -338,7 +369,7 @@
     try {
       const response = HandshakeResult.parse(await invoke('engine_handshake'));
       for (const command of [
-        'init-project', 'import-resource', 'register-pipeline', 'select-pipeline', 'run-pipeline', 'show-dataset-metadata',
+        'init-project', 'import-resource', 'register-rules', 'show-rules', 'confirm-rules', 'select-rules', 'run', 'show-dataset-metadata',
         'stage-dataset-metadata', 'approve-dataset-metadata'
       ]) {
         if (!response.commands.includes(command)) {
@@ -444,7 +475,7 @@
 
   async function verifyCurrentProject() {
     const target = project.trim();
-    if (!target || busy || setupBusy || pipelineBusy || verificationBusy) return;
+    if (!target || busy || setupBusy || rulesBusy || verificationBusy) return;
     verificationBusy = true;
     verification = null;
     verificationError = '';
@@ -460,27 +491,41 @@
   }
 
   async function startRun() {
-    if (!canRunSelectedPipeline || busy || setupBusy || pipelineBusy || verificationBusy || !!stagedSha) return;
+    if (!canRunSelectedRules || busy || setupBusy || rulesBusy || verificationBusy || !!stagedSha) return;
     busy = true;
     error = '';
     run = null;
     verification = null;
     verificationError = '';
     progress = null;
+    const target = project.trim();
     try {
-      run = RunResult.parse(await invoke('run_project', { project: project.trim() }));
+      run = RunResult.parse(await invoke('run_project', { project: target }));
     } catch (e) {
-      error = String(e);
+      const message = String(e);
+      if (engineErrorCode(message) === 'approval_required') {
+        error = 'Bestätigung erforderlich: Die Engine startet keinen RUN, solange der Regelsatz oder ein verwendetes Feld unbestätigt ist. '
+          + message.replace(/^(?:Error: )?approval_required: /, '');
+        try {
+          if (target === resourceProject && selectedRulesSha) {
+            rulesApproval = await readRulesStatus(target, selectedRulesSha);
+          }
+        } catch {
+          // The status view is informative only; the RUN error stays visible.
+        }
+      } else {
+        error = message;
+      }
     } finally {
       busy = false;
     }
   }
 </script>
 
-<svelte:head><title>FAIRmorph Workbench · P0.6</title></svelte:head>
+<svelte:head><title>FAIRmorph Workbench</title></svelte:head>
 <main>
   <h1>FAIRmorph Workbench</h1>
-  <p class="intro">Rahmenwerk v0.13 · Vertikaler PoC mit projektlokalen Konfigurationsrevisionen.</p>
+  <p class="intro">Proof of Concept · Regeldateien mit bestätigten Felddefinitionen und nachvollziehbaren RUNs.</p>
 
   <section aria-labelledby="engine-title">
     <h2 id="engine-title">Engine-Verbindung</h2>
@@ -538,7 +583,7 @@
         Originaldateien importieren
       </button>
       {#if setupReady}
-        <p class="note">Das Projekt ist initialisiert und enthält importierte Ressourcen. Für RUN/2 muss anschließend eine deklarative Pipeline registriert und ausgewählt werden. Der vorhandene RUN-Bereich bleibt dafür bestehen.</p>
+        <p class="note">Das Projekt ist initialisiert und enthält importierte Ressourcen. Für einen RUN muss anschließend eine Regeldatei registriert, bestätigt und ausgewählt werden.</p>
       {/if}
     {/if}
     {#if setupMessage}<p role="status">{setupMessage}</p>{/if}
@@ -550,11 +595,11 @@
     <label for="project">Projektverzeichnis</label>
     <div class="setup-inline">
       <input id="project" type="text" bind:value={project}
-        disabled={busy || setupBusy || pipelineBusy || verificationBusy || resourcesBusy}
-        oninput={() => { invalidateEditor(); invalidatePipeline(); run = null; progress = null; }}
+        disabled={busy || setupBusy || rulesBusy || verificationBusy || resourcesBusy}
+        oninput={() => { invalidateEditor(); invalidateRules(); run = null; progress = null; }}
         placeholder="/pfad/zum/fairmorph-projekt" autocomplete="off" />
       <button onclick={chooseExistingProject}
-        disabled={busy || setupBusy || pipelineBusy || verificationBusy || resourcesBusy}>Projektordner auswählen</button>
+        disabled={busy || setupBusy || rulesBusy || verificationBusy || resourcesBusy}>Projektordner auswählen</button>
     </div>
     <p class="note">Bestehenden Projektordner mit <code>project.json</code> auswählen oder den Pfad manuell eingeben. Nur der Projektpfad wird an den Engine-Prozess übergeben. Fachliche Werte
       werden ausschließlich in Projektdateien gespeichert und von der Engine selbst gelesen.</p>
@@ -563,7 +608,7 @@
     </button>
     {#if resourcesMessage}<p role="status">{resourcesMessage}</p>{/if}
     {#if resourcesError}<p role="alert" class="error">{resourcesError}</p>{/if}
-    {#if busy || setupBusy || pipelineBusy || verificationBusy}
+    {#if busy || setupBusy || rulesBusy || verificationBusy}
       <p class="note" role="status">Während einer anderen Engine-Aktion ist das Laden von Projektressourcen nicht möglich.</p>
     {/if}
 
@@ -573,23 +618,23 @@
     <button onclick={loadDataset} disabled={busy || !project.trim()}>Projektmetadaten laden</button>
   </section>
 
-  {#if canConfigurePipeline}
-    <section aria-labelledby="pipeline-title">
-      <h2 id="pipeline-title">Technische Pipeline konfigurieren</h2>
-      <p class="note">Eine bestehende deklarative <code>fairmorph.pipeline/1</code>-JSON-Vorlage auswählen – auch für ein bereits geöffnetes Projekt. Keine Feldzuordnung, wissenschaftliche Beschreibung oder automatische Interpretation. Jede Eingangsressource wird ausdrücklich mit einer importierten Datei verknüpft.</p>
-      <button onclick={chooseTechnicalTemplate} disabled={busy || setupBusy || pipelineBusy}>Pipeline-Vorlage auswählen (JSON)</button>
-      {#if pipelineTemplate}
-        <p><strong>Vorlage:</strong> <code>{pipelineTemplate.path}</code></p>
-        <p class="note">{pipelineTemplate.steps} Schritte · Ausgaben: {pipelineTemplate.outputs.join(', ')}</p>
-        {#each pipelineTemplate.inputs as input (input.name)}
+  {#if canConfigureRules}
+    <section aria-labelledby="rules-title">
+      <h2 id="rules-title">Regeldatei konfigurieren</h2>
+      <p class="note">Eine Regeldatei (<code>fairmorph.rules/1</code>) enthält Felddefinitionen und deklarative Schritte. Hier wird eine vorbereitete Vorlage gewählt und jede Eingangsressource ausdrücklich mit einer importierten Datei verknüpft. Die Workbench ändert keine Felddefinition und interpretiert keine Daten.</p>
+      <button onclick={chooseRulesTemplate} disabled={busy || setupBusy || rulesBusy}>Regeldatei-Vorlage auswählen (JSON)</button>
+      {#if rulesTemplate}
+        <p><strong>Vorlage:</strong> <code>{rulesTemplate.path}</code></p>
+        <p class="note">{rulesTemplate.steps} Schritte · {rulesTemplate.fields} Felddefinitionen · Ausgaben: {rulesTemplate.outputs.join(', ')}</p>
+        {#each rulesTemplate.inputs as input (input.name)}
           <div class="source-row">
             <div class="source-info"><strong>Eingang: {input.name}</strong><span class="note">Vorlagenformat: {input.format}</span></div>
             <label>
               <span>Importierte Datei</span>
-              <select value={pipelineBindings[input.name] ?? ''} disabled={pipelineBusy || !!selectedPipelineSha}
+              <select value={resourceBindings[input.name] ?? ''} disabled={rulesBusy || !!rulesSha}
                 onchange={event => {
-                  pipelineBindings = { ...pipelineBindings, [input.name]: event.currentTarget.value };
-                  resetPipelineDraft();
+                  resourceBindings = { ...resourceBindings, [input.name]: event.currentTarget.value };
+                  resetRulesDraft();
                 }}>
                 <option value="">Bitte ausdrücklich zuordnen</option>
                 {#each projectResources as resource (resource.resource_id)}
@@ -599,10 +644,10 @@
             </label>
             <label>
               <span>Quellformat</span>
-              <select value={pipelineFormats[input.name] ?? input.format} disabled={pipelineBusy || !!selectedPipelineSha}
+              <select value={resourceFormats[input.name] ?? input.format} disabled={rulesBusy || !!rulesSha}
                 onchange={event => {
-                  pipelineFormats = { ...pipelineFormats, [input.name]: event.currentTarget.value as 'csv' | 'parquet' };
-                  resetPipelineDraft();
+                  resourceFormats = { ...resourceFormats, [input.name]: event.currentTarget.value as 'csv' | 'parquet' };
+                  resetRulesDraft();
                 }}>
                 <option value="csv">CSV</option>
                 <option value="parquet">Parquet</option>
@@ -610,14 +655,42 @@
             </label>
           </div>
         {/each}
-        <button onclick={saveTechnicalPipeline} disabled={!bindingsComplete || pipelineBusy || busy || setupBusy || !!selectedPipelineSha}>1. Konfiguration speichern</button>
-        <button onclick={registerTechnicalPipeline} disabled={!pipelineSaved || pipelineBusy || busy || setupBusy || !!selectedPipelineSha}>2. Pipeline registrieren</button>
-        <button onclick={selectTechnicalPipeline} disabled={!pipelineSha || pipelineBusy || busy || setupBusy || !!selectedPipelineSha}>3. Pipeline auswählen</button>
-        {#if pipelineSha}<p class="note">Registrierte SHA-256: <code>{pipelineSha}</code></p>{/if}
-        {#if selectedPipelineSha}<p role="status">Pipeline ausgewählt. Der technische RUN kann unten separat gestartet werden.</p>{/if}
+        <button onclick={saveRulesDraft} disabled={!bindingsComplete || rulesBusy || busy || setupBusy || !!rulesSha}>1. Entwurf speichern</button>
+        <button onclick={registerRules} disabled={!rulesSaved || rulesBusy || busy || setupBusy || !!rulesSha}>2. Regeldatei registrieren</button>
+        {#if rulesSha}
+          <p class="note">Registrierte Regeldatei (SHA-256): <code>{rulesSha}</code></p>
+        {/if}
+        {#if rulesApproval && rulesApproval.rules_sha256 === rulesSha}
+          <h3>Bestätigungsstatus</h3>
+          <p>Regelsatz: {#if rulesApproval.rule_set.confirmation}<strong>bestätigt</strong> von {rulesApproval.rule_set.confirmation.confirmed_by} ({rulesApproval.rule_set.confirmation.confirmed_at}){:else}<strong>unbestätigt</strong>{/if}</p>
+          {#if rulesApproval.fields.length}
+            <table>
+              <thead><tr><th>Feld</th><th>Stand</th><th>Verwendet von</th><th>Bestätigung</th></tr></thead>
+              <tbody>
+                {#each rulesApproval.fields as field (field.key)}
+                  <tr>
+                    <td><code>{field.key}</code></td>
+                    <td>{field.status === 'defined' ? 'definiert' : 'offen'}</td>
+                    <td>{field.used_by.length ? field.used_by.join(', ') : '–'}</td>
+                    <td>{field.confirmation ? field.confirmation.confirmed_by + ' (' + field.confirmation.confirmed_at + ')' : 'unbestätigt'}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+            <p class="note">Offene Felder können nicht bestätigt werden. Nur bestätigte Felder werden auf die Daten angewendet; Felder, die kein Schritt verwendet, blockieren den RUN nicht.</p>
+          {:else}
+            <p class="note">Die Regeldatei enthält keine Felddefinitionen.</p>
+          {/if}
+          <label for="rules-confirmer">Bestätigende Person</label>
+          <input id="rules-confirmer" type="text" bind:value={rulesConfirmer} disabled={rulesBusy || busy} autocomplete="name" />
+          <button onclick={confirmRules} disabled={!rulesConfirmer.trim() || rulesBusy || busy || setupBusy}>3. Regeldatei als Ganzes bestätigen</button>
+          <p class="note">Bestätigt den Regelsatz und jede definierte Felddefinition dieser Revision mit Namen und Zeitpunkt.</p>
+        {/if}
+        <button onclick={selectRules} disabled={!rulesSha || rulesBusy || busy || setupBusy || !!selectedRulesSha}>4. Regeldatei auswählen</button>
+        {#if selectedRulesSha}<p role="status">Regeldatei ausgewählt. Der RUN kann unten separat gestartet werden.</p>{/if}
       {/if}
-      {#if pipelineMessage}<p role="status">{pipelineMessage}</p>{/if}
-      {#if pipelineError}<p role="alert" class="error">{pipelineError}</p>{/if}
+      {#if rulesMessage}<p role="status">{rulesMessage}</p>{/if}
+      {#if rulesError}<p role="alert" class="error">{rulesError}</p>{/if}
     </section>
   {/if}
 
@@ -650,15 +723,15 @@
 
   <section aria-labelledby="run-title">
     <h2 id="run-title">RUN/2 ausführen</h2>
-    <button disabled={!canRunSelectedPipeline || busy || setupBusy || pipelineBusy || verificationBusy || !!stagedSha}
-      onclick={startRun}>{busy ? 'Engine arbeitet …' : canRunSelectedPipeline ? 'Technischen RUN starten' : 'Pipeline auswählen, um RUN zu starten'}</button>
-    {#if !canRunSelectedPipeline}
-      <p class="note" role="status">Noch nicht RUN-bereit: Im aktuellen Projekt zuerst eine technische Pipeline-Vorlage auswählen, die Ressourcen zuordnen und die registrierte Pipeline aktivieren.</p>
+    <button disabled={!canRunSelectedRules || busy || setupBusy || rulesBusy || verificationBusy || !!stagedSha}
+      onclick={startRun}>{busy ? 'Engine arbeitet …' : canRunSelectedRules ? 'RUN starten' : 'Regeldatei auswählen, um RUN zu starten'}</button>
+    {#if !canRunSelectedRules}
+      <p class="note" role="status">Noch nicht RUN-bereit: Im aktuellen Projekt zuerst eine Regeldatei-Vorlage auswählen, die Ressourcen zuordnen, die Regeldatei registrieren und auswählen.</p>
     {/if}
-    <p class="note">Die Engine prüft die bereits ausgewählte Pipeline und fixiert die aktive
-      bestätigte Datensatztitelrevision im neuen RUN-Snapshot. Unbestätigte Drafts bleiben unwirksam.</p>
+    <p class="note">Die Engine prüft, ob Regelsatz und verwendete Felder der ausgewählten Regeldatei bestätigt sind, und fixiert
+      Bestätigungen und die bestätigte Datensatztitelrevision im neuen RUN-Snapshot. Unbestätigte Entwürfe bleiben unwirksam.</p>
     <div>
-      <button disabled={!project.trim() || busy || setupBusy || pipelineBusy || verificationBusy}
+      <button disabled={!project.trim() || busy || setupBusy || rulesBusy || verificationBusy}
         onclick={verifyCurrentProject}>{verificationBusy ? 'Integrität wird geprüft …' : 'Projektintegrität prüfen'}</button>
       <span class="note">Unabhängig vom RUN; prüft das aktuelle Projekt, ohne einen RUN zu starten.</span>
     </div>
@@ -676,6 +749,7 @@
       <div aria-live="polite">
         <h3>RUN abgeschlossen</h3>
         <p>RUN-ID: <code>{run.run_id}</code></p>
+        <p>Audit: {run.counts.changed} geänderte Werte · {run.counts.rejected} abgelehnte Werte · {run.counts.finding} Befunde außerhalb einer Grenze</p>
         <table>
           <thead><tr><th>Ausgabetabelle</th><th>Zeilen</th><th>Spalten</th></tr></thead>
           <tbody>
@@ -688,7 +762,7 @@
     {/if}
   </section>
   {#if error}<p role="alert" class="error">{error}</p>{/if}
-  <p class="note">EML-Export, Feldsemantik-Preview und weitere P0.6/P0.7-Funktionen sind noch offen.</p>
+  <p class="note">Geführter Felddialog, Audit-Ansicht und Exporte aus der Workbench sind geplant.</p>
 </main>
 <style>
   main { max-width: 850px; margin: 2rem auto; padding: 0 1.5rem; font-family: system-ui, sans-serif; }

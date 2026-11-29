@@ -15,7 +15,12 @@ export const RunOutput = z.object({
 });
 export const RunResult = z.object({
   run_id: z.string().min(1),
-  outputs: z.array(RunOutput)
+  outputs: z.array(RunOutput),
+  counts: z.object({
+    changed: z.number().int().nonnegative(),
+    rejected: z.number().int().nonnegative(),
+    finding: z.number().int().nonnegative()
+  })
 });
 export const HandshakeResult = z.object({
   protocol_version: z.literal('fairmorph.poc.ndjson/1'),
@@ -87,27 +92,60 @@ export const ImportedResource = z.object({
 });
 export type ImportedSource = z.infer<typeof ImportedResource>;
 
-export const PipelineTemplate = z.object({
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const RulesTemplate = z.object({
   path: z.string().min(1),
   inputs: z.array(z.object({
     name: z.string().min(1),
     format: z.enum(['csv', 'parquet'])
   })).min(1),
   outputs: z.array(z.string().min(1)).min(1),
-  steps: z.number().int().positive()
+  steps: z.number().int().positive(),
+  fields: z.number().int().nonnegative()
 });
-export const SavedPipelineDraft = z.object({
+export const SavedRulesDraft = z.object({
   path: z.string().min(1),
   inputs: z.number().int().positive()
 });
-export const RegisteredPipeline = z.object({
-  pipeline_sha256: z.string().regex(/^[0-9a-f]{64}$/)
+export const RegisteredRules = z.object({
+  rules_sha256: Sha256
 });
-export const SelectedPipeline = z.object({
+export const SelectedRules = z.object({
   project_id: z.string().uuid(),
-  active_pipeline_sha256: z.string().regex(/^[0-9a-f]{64}$/)
+  active_rules_sha256: Sha256
 });
-export type PipelineTemplateInfo = z.infer<typeof PipelineTemplate>;
+export type RulesTemplateInfo = z.infer<typeof RulesTemplate>;
+
+/** A named person's confirmation of one revision, as recorded by the Engine. */
+const Confirmation = z.object({
+  confirmation_id: z.string().min(1),
+  confirmed_by: z.string().min(1),
+  confirmed_at: z.string().min(1)
+}).nullable();
+/** Engine approval status of a rule file (show-rules, confirm-rules). */
+export const RulesApproval = z.object({
+  rules_sha256: Sha256,
+  rule_set: z.object({ revision: Sha256, confirmation: Confirmation }),
+  fields: z.array(z.object({
+    key: z.string().min(1),
+    revision: Sha256,
+    status: z.enum(['defined', 'unresolved']),
+    used_by: z.array(z.string()),
+    confirmation: Confirmation
+  }))
+});
+export const RulesStatus = z.object({
+  rules: z.object({ schema_version: z.literal('fairmorph.rules/1') }).passthrough(),
+  approval: RulesApproval
+});
+export type RulesApprovalInfo = z.infer<typeof RulesApproval>;
+
+/** Engine error code prefixed by the Workbench bridge, e.g. "approval_required: …". */
+export function engineErrorCode(message: string): string | null {
+  const match = /^(?:Error: )?([a-z_]+): /.exec(message);
+  return match ? match[1] : null;
+}
 
 /** Engine verify-project result; integrity verification is not scientific validation. */
 export const ProjectVerification = z.object({
