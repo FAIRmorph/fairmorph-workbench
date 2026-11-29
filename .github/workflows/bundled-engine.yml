@@ -1,0 +1,85 @@
+name: Bundled Engine
+
+# Builds the Engine bundle as a release does and runs it through the bundled
+# example with both answers, whenever the bundle, the Engine pin or the example change.
+on:
+  pull_request:
+    paths:
+      - 'ENGINE_REVISION'
+      - 'packaging/**'
+      - 'requirements/tools.txt'
+      - 'scripts/bundle_engine.py'
+      - 'scripts/lock_tools.py'
+      - 'scripts/test-example.mjs'
+      - 'examples/**'
+      - '.github/workflows/bundled-engine.yml'
+      - '.github/workflows/release.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: Bundled Engine through the example (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@v4
+        with:
+          path: fairmorph-workbench
+
+      - name: Read pinned Engine revision
+        id: engine-pin
+        shell: bash
+        run: echo "sha=$(tr -d '[:space:]' < fairmorph-workbench/ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pinned Engine
+        uses: actions/checkout@v4
+        with:
+          repository: FAIRmorph/fairmorph-engine
+          ref: ${{ steps.engine-pin.outputs.sha }}
+          path: fairmorph-engine
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the pinned Engine and the packaging tools from their hashed locks
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r ./fairmorph-engine/requirements/runtime.txt
+          python -m pip install --no-deps -e ./fairmorph-engine
+          python -m pip install --require-hashes --only-binary=:all: -r fairmorph-workbench/requirements/tools.txt
+          python fairmorph-workbench/scripts/lock_tools.py --check --engine ./fairmorph-engine
+
+      - name: Check the bundled example against its recorded checksums
+        working-directory: fairmorph-workbench
+        run: node scripts/sync-example.mjs --check
+
+      - name: Bundle Engine (PyInstaller)
+        working-directory: fairmorph-workbench
+        run: python scripts/bundle_engine.py
+
+      - name: Run the bundled Engine through the example with both answers
+        working-directory: fairmorph-workbench
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            bin="src-tauri/engine/fairmorph-engine.exe"
+          else
+            bin="src-tauri/engine/fairmorph-engine"
+          fi
+          cmp ENGINE_REVISION src-tauri/engine/ENGINE_REVISION
+          FAIRMORPH_ENGINE_EXECUTABLE="$bin" node scripts/test-example.mjs

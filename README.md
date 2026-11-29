@@ -49,7 +49,7 @@ pnpm test:rust
 pnpm tauri dev
 ```
 
-With a compatible Engine installed, `node scripts/test-example.mjs` runs the bundled example with both answers through the Engine, and `node scripts/test-project-setup.mjs` and `node scripts/test-run-export.mjs` run integration tests with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system.
+With a compatible Engine installed, `node scripts/test-example.mjs` runs the bundled example with both answers through the Engine (release builds and pull requests that change the bundle run it with the bundled Engine executable), and `node scripts/test-project-setup.mjs` and `node scripts/test-run-export.mjs` run integration tests with synthetic CSVs. Native dialogs and the full desktop window still need manual review on each operating system.
 
 ## Documentation
 
