@@ -79,7 +79,7 @@ fn execute(app: AppHandle, action: &str, project: Option<&Path>) -> Result<Value
     let mut cmd = engine_command(&app)?;
     match action {
         "handshake" => { cmd.arg("handshake"); }
-        "run" | "verify-project" | "show-dataset-metadata" | "stage-dataset-metadata" | "approve-dataset-metadata" => {
+        "run" | "list-runs" | "verify-project" | "show-dataset-metadata" | "stage-dataset-metadata" | "approve-dataset-metadata" => {
             let directory = project.ok_or("RUN requires a project")?;
             cmd.arg(action).arg("--project").arg(directory);
         }
@@ -564,6 +564,9 @@ pub struct FieldAnswer {
     maximum: Option<f64>,
     zero_meaning: String,
     empty_meaning: Option<String>,
+    /// The empty cell stands for "none present" and is read as 0: a confirmed conversion.
+    #[serde(default)]
+    empty_as_zero: bool,
     basis: Option<String>,
 }
 
@@ -619,10 +622,19 @@ fn field_definition(answer: &FieldAnswer) -> Result<Value, String> {
     extension.insert("zero_meaning".into(), json!(answer.zero_meaning));
     let missing_values = match answer.empty_meaning.as_deref().map(str::trim) {
         Some("") => return Err("Say what an empty cell means".into()),
+        // An empty cell read as 0 is a change; the Engine records every converted cell.
+        Some(meaning) if answer.empty_as_zero => {
+            if !matches!(field_type, "integer" | "number") {
+                return Err("Only a numeric field can read an empty cell as 0".into());
+            }
+            extension.insert("conversions".into(), json!({"": {"value": 0, "meaning": meaning}}));
+            json!([])
+        }
         Some(meaning) => {
             extension.insert("missing_meanings".into(), json!({"": meaning}));
             json!([""])
         }
+        None if answer.empty_as_zero => return Err("Say what an empty cell means".into()),
         // Not declared missing: an empty cell is a value and is checked against the type.
         None => json!([]),
     };
@@ -901,6 +913,15 @@ pub async fn show_run(app: AppHandle, project: String, run_id: String) -> Result
         }
         Ok(result)
     }).await.map_err(|e| e.to_string())?
+}
+
+/// All RUNs of the project with the rule file and answer revisions each relied on
+/// (Engine `list-runs`). Checks checksums; `show_run` verifies a RUN by re-execution.
+#[tauri::command]
+pub async fn list_runs(app: AppHandle, project: String) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    tauri::async_runtime::spawn_blocking(move || execute(app, "list-runs", Some(&project)))
+        .await.map_err(|e| e.to_string())?
 }
 
 /// Darwin Core Archive with EML from a verified RUN (Engine `export-dwca`).
@@ -1204,7 +1225,7 @@ mod tests {
             field: "counts/pup_count".into(), field_type: field_type.into(),
             description: " Pups counted ".into(), counting_unit: Some("individual".into()),
             minimum, maximum: None, zero_meaning: "absence".into(),
-            empty_meaning: empty.map(str::to_owned), basis: None,
+            empty_meaning: empty.map(str::to_owned), empty_as_zero: false, basis: None,
         };
         let definition = field_definition(&answer("integer", Some(0.0), Some("no count recorded"))).unwrap();
         assert_eq!(definition, json!({
@@ -1231,6 +1252,21 @@ mod tests {
         let mut zero = answer("integer", None, None);
         zero.zero_meaning = "".into();
         assert!(field_definition(&zero).is_err());
+
+        // "No pups present": the empty cell is converted to 0, not declared missing.
+        let mut none_present = answer("integer", Some(0.0), Some(" No pups present "));
+        none_present.empty_as_zero = true;
+        let converted = field_definition(&none_present).unwrap();
+        assert_eq!(converted["missingValues"], json!([]));
+        assert_eq!(converted["fairmorph"]["conversions"],
+            json!({"": {"value": 0, "meaning": "No pups present"}}));
+        assert!(converted["fairmorph"].get("missing_meanings").is_none());
+        let mut text = answer("string", None, Some("none"));
+        text.empty_as_zero = true;
+        assert!(field_definition(&text).is_err());
+        let mut silent = answer("integer", None, None);
+        silent.empty_as_zero = true;
+        assert!(field_definition(&silent).is_err());
     }
 
     #[test]

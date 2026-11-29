@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { RunView } from './engine-protocol';
-import { fieldStatements, formatAuditValue, sourceLabel, unconfirmedFields } from './run-report';
+import { DwcaExport, RunList, RunView } from './engine-protocol';
+import {
+  changedAnswers, derivedTermStatements, fieldStatements, formatAuditValue, sourceLabel, unconfirmedFields
+} from './run-report';
 
 const sha = (c: string) => c.repeat(64);
 const view = RunView.parse({
@@ -55,5 +57,56 @@ describe('plain-language RUN report', () => {
     expect(formatAuditValue({ type: 'missing' })).toBe('fehlend');
     expect(formatAuditValue({ type: 'string', value: '' })).toBe('leer');
     expect(formatAuditValue({ type: 'integer', value: 0 })).toBe('0');
+  });
+
+  it('states a confirmed conversion of empty cells with its count and meaning', () => {
+    const converted = RunView.parse({
+      ...view,
+      fields: [{
+        ...view.fields[0], missing: 0, changed: 2,
+        definition: { type: 'integer', missingValues: [],
+          fairmorph: { status: 'defined', conversions: { '': { value: 0, meaning: 'No pups present' } } } }
+      }]
+    });
+    const [pups] = fieldStatements(converted);
+    expect(pups.sentences).toContain('2 Zellen (leere Zelle) nach der bestätigten Umwandlung als 0 gelesen – '
+      + '„No pups present“; jede im Audit mit Datei, Zeile und Spalte.');
+    expect(pups.sentences).toContain('0 Zellen mit Fehlwert (keine Fehlwert-Kennung) als fehlend übernommen, nicht als 0.');
+  });
+});
+
+describe('RUN list and Darwin Core terms from confirmed meanings', () => {
+  const listed = (id: string, revision: string, changed: number) => ({
+    run_id: id, intact: true, started_at: '2026-11-29T03:00:00+00:00', engine_version: '0.1.0',
+    rules_sha256: sha(revision), rule_set_revision: sha('b'),
+    fields: [
+      { key: 'counts/pups', revision: sha(revision), confirmed_at: '2026-11-29', changed },
+      { key: 'counts/adults', revision: sha('9'), confirmed_at: '2026-11-29', changed: 0 }
+    ],
+    counts: { changed, rejected: 0, finding: 0 }
+  });
+
+  it('names only the fields whose answer revision differs between RUNs', () => {
+    const list = RunList.parse({ runs: [
+      listed('20261129T030000Z-aaaaaaaaaaaa', 'c', 0),
+      listed('20261129T031000Z-bbbbbbbbbbbb', 'd', 200),
+      { run_id: '20261129T032000Z-cccccccccccc', intact: false, problem: 'Checksum mismatch' }
+    ] });
+    expect(changedAnswers(list)).toEqual(['counts/pups']);
+  });
+
+  it('restates the occurrenceStatus counts the Engine reports', () => {
+    const exported = DwcaExport.parse({
+      export_id: 'x', source_run_id: 'y', format: 'dwca', archive_path: '/a/dwca.zip',
+      archive_sha256: sha('a'), dataset_metadata_revision_sha256: sha('b'), tables: [],
+      derived_terms: [{ row_type: 'Occurrence', term: 'occurrenceStatus', from_term: 'individualCount',
+        column: 'count', fields: ['counts/pups'], other_fields: ['counts/notes'],
+        absent: 3, present: 4, not_set: 1 }],
+      eml_schema_validated: true, meta_xml_schema_validated: true
+    });
+    expect(derivedTermStatements(exported)).toEqual([
+      'occurrenceStatus aus der bestätigten Bedeutung von 0 in counts/pups: 3 absent (Zählung 0), '
+        + '4 present, 1 ohne Status. Werte aus counts/notes erhalten keinen Status.'
+    ]);
   });
 });

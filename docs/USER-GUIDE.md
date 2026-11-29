@@ -153,11 +153,11 @@ If you select the rule file without confirming it, the RUN is refused: the Engin
 A prepared rule file can leave a field open (`"fairmorph": {"status": "unresolved"}`) when its meaning still has to be decided. Such a field cannot be confirmed, and a step that uses it blocks the RUN with *approval required*. In the confirmation status, click **Answer Questions** (`Fragen beantworten`) next to the field:
 
 1. The Workbench shows facts from the imported file: the number of cells, how many hold `0`, how many are empty, and the most frequent values. It offers **no suggested answer**.
-2. Answer what the field holds and what is counted, what `0` means, what an empty cell means (if there are empty cells), the data type and, for numbers, the limits – for a count, for example, whole numbers with a minimum of 0.
+2. Answer what the field holds and what is counted, what `0` means, what an empty cell means (if there are empty cells), the data type and, for numbers, the limits – for a count, for example, whole numbers with a minimum of 0. For an empty cell choose either **No value recorded** (`Kein Wert erfasst`): it stays missing, not `0`; or, for a numeric field, **None present** (`Keine vorhanden`): it is read as `0`. The second answer is a confirmed conversion; the next RUN converts exactly the empty cells and lists each one in the audit with file, row and column, empty before and `0` after. Describe the meaning in your own words in both cases.
 3. Click **Save Answer as New Revision** (`Antwort als neue Revision speichern`). The Engine writes a new rule file that names the previous one as its parent; the previous rule file is unchanged. The rule set and the other fields keep their confirmations; the answered field is unconfirmed.
 4. Click **Confirm Field** (`Feld bestätigen`) with your name, then **4. Select Rule File** (`4. Regeldatei auswählen`) to make the new revision active.
 
-Values outside a limit are kept and reported as findings in the RUN's audit; values that do not match the data type are rejected and listed with their original text. **Change Answer** (`Antwort ändern`) repeats the steps for a defined field and produces a further revision.
+Values outside a limit are kept and reported as findings in the RUN's audit; values that do not match the data type are rejected and listed with their original text. **Change Answer** (`Antwort ändern`) repeats the steps for a defined field and produces a further revision. Run again after confirming and selecting it: the new RUN uses the new answer, the earlier RUN stays as it was.
 
 ## 4. Execute and verify a RUN
 
@@ -176,6 +176,8 @@ The Workbench then asks the Engine for the verified RUN and shows two views:
 - **Result in Words** (`Ergebnis in Worten`): that the RUN was verified, the rule file and rule set revision, and for each confirmed field its **answer revision**, who confirmed it and when, how many cells were read, how many zeros were kept as zero, how many missing cells were kept as missing (not as zero), how many values could not be read and how many lie outside the confirmed limits. Below that, what each step did and the totals. Here: `events/date`, 2 cells read, 0 rejected, 0 outside limits.
 - **Audit** (`Audit`): counts per field (read, changed, unchanged, rejected, outside limits) and per step (records in and out, left out, values changed), and every individual entry with kind, rule, file, row, column and the value before and after. Here there are no entries. Rows count in the original file; the header is row 1. Large audits show the first 1000 entries; filtering and paging are planned.
 
+**RUNs of this Project** (`RUNs dieses Projekts`) lists every RUN, newest first, with its start time, rule file, the counts of changed, rejected and out-of-limit values and – for every field whose answer differs between RUNs – the answer revision and how many cells it converted. **Show** (`Anzeigen`) opens an earlier RUN in the result and audit views. The list appears as soon as an existing project with RUNs is opened.
+
 Click **Verify Project Integrity** (`Projektintegrität prüfen`): the Engine's `verify-project` should report a **verified** project. This confirms specified technical integrity checks only. It is **not** a declaration that the source's biological meaning was confirmed.
 
 ## 5. Edit and confirm the dataset metadata
@@ -193,6 +195,8 @@ A subsequent **new** RUN snapshots the approved revision; an export uses the rev
 ## 6. Save a Darwin Core Archive with EML
 
 Under **Darwin Core Archive with EML** (`Darwin Core Archive mit EML`, marked *Partial*), click **Create Archive** (`Archiv erzeugen`). The Engine builds `exports/<export-id>/package/dwca.zip` from the RUN, the `mappings` of its rule file and the approved dataset metadata. For the example the archive holds `event.csv` with 2 records, `meta.xml` and `eml.xml`; the EML `methods` section names the RUN, the rule file, the answer revision of `events/date` with its counts and the step's purpose. The audit stays in the project.
+
+If an Occurrence table maps `individualCount`, the Engine adds `occurrenceStatus` from the confirmed meaning of zero: `absent` for a count of `0` and `present` above, for counts from fields whose `0` is confirmed as "counted, none found". Counts from other fields get no status; the Workbench states both numbers after the export.
 
 Click **Save Archive …** (`Archiv speichern …`) and choose a place outside the project folder. `eml.xml` is validated against the EML 2.2.0 schema and `meta.xml` against the TDWG text schema; the archive is **not** checked against a GBIF profile or the Darwin Core term list. Without approved dataset metadata with a creator and a contact the Engine refuses the export and names what is missing.
 
