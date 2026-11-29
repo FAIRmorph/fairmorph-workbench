@@ -5,10 +5,10 @@
   import { listen } from '@tauri-apps/api/event';
   import {
     ApprovedDatasetMetadata, DatasetMetadataStatus, HandshakeResult,
-    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, RunView, DwcaExport, engineErrorCode,
-    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type FieldFactsInfo, type ProjectVerificationResult, type ExistingProjectResource, type RunViewInfo, type DwcaExportInfo, type PersonInfo
+    ProgressEvent, RunResult, StagedDatasetMetadata, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, RulesApproval, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, RunView, RunList, DwcaExport, engineErrorCode,
+    type DatasetMetadata, type Progress, type RunSummary, type RulesTemplateInfo, type RulesApprovalInfo, type FieldFactsInfo, type ProjectVerificationResult, type ExistingProjectResource, type RunViewInfo, type RunListInfo, type DwcaExportInfo, type PersonInfo
   } from '$lib/engine-protocol';
-  import { ENTRY_KINDS, fieldStatements, formatAuditValue, shortRevision, sourceLabel, unconfirmedFields } from '$lib/run-report';
+  import { ENTRY_KINDS, changedAnswers, derivedTermStatements, fieldStatements, formatAuditValue, shortRevision, sourceLabel, unconfirmedFields } from '$lib/run-report';
 
   let project = $state('');
   let newName = $state('');
@@ -35,9 +35,11 @@
   let answerMaximum = $state('');
   let answerZero = $state('');
   let answerEmptyMeaning = $state('');
+  let answerEmptyAsZero = $state(false);
   let answerBasis = $state('');
   let answerReady = $derived(!!facts && !!answerType && !!answerDescription.trim() && !!answerZero
     && (facts.empty === 0 || !!answerEmptyMeaning.trim())
+    && (facts.empty === 0 || !answerEmptyAsZero || answerType === 'integer' || answerType === 'number')
     && (!answerMinimum.trim() || Number.isFinite(Number(answerMinimum)))
     && (!answerMaximum.trim() || Number.isFinite(Number(answerMaximum))));
   let resourceProject = $state('');
@@ -74,6 +76,10 @@
   let contactIsCreator = $state(true);
   let contact = $state({ given_name: '', surname: '', email: '' });
   let runView = $state<RunViewInfo | null>(null);
+  let runList = $state<RunListInfo | null>(null);
+  let runListProject = $state('');
+  let runListError = $state('');
+  let answerKeys = $derived(runList ? changedAnswers(runList) : []);
   let runViewProject = $state('');
   let runViewError = $state('');
   let dwcaExport = $state<DwcaExportInfo | null>(null);
@@ -163,6 +169,7 @@
       if (project.trim() === target) {
         projectResources = result.resources;
         resourceProject = target;
+        await loadRunList(target);
         const count = result.resources.length;
         resourcesMessage = count > 0
           ? count + ' importierte Ressource(n) geladen. Die Regeldatei kann konfiguriert werden.'
@@ -410,13 +417,15 @@
       const constraints = (own?.constraints ?? {}) as { minimum?: number; maximum?: number };
       const extension = (own?.fairmorph ?? {}) as Record<string, unknown>;
       const meanings = (extension.missing_meanings ?? {}) as Record<string, string>;
+      const converted = ((extension.conversions ?? {}) as Record<string, { meaning: string }>)[''];
       answerType = own ? String(own.type ?? '') : '';
       answerDescription = own ? String(own.description ?? '') : '';
       answerUnit = own ? String(extension.counting_unit ?? '') : '';
       answerMinimum = constraints.minimum !== undefined ? String(constraints.minimum) : '';
       answerMaximum = constraints.maximum !== undefined ? String(constraints.maximum) : '';
       answerZero = own ? String(extension.zero_meaning ?? '') : '';
-      answerEmptyMeaning = meanings[''] ?? '';
+      answerEmptyAsZero = !!converted;
+      answerEmptyMeaning = converted ? converted.meaning : meanings[''] ?? '';
       answerBasis = own ? String(extension.basis ?? '') : '';
       facts = result;
       questionField = key;
@@ -445,6 +454,7 @@
           maximum: answerMaximum.trim() ? Number(answerMaximum) : null,
           zero_meaning: answerZero,
           empty_meaning: facts.empty > 0 ? answerEmptyMeaning : null,
+          empty_as_zero: facts.empty > 0 && answerEmptyAsZero,
           basis: answerBasis.trim() || null
         }
       }));
@@ -662,6 +672,7 @@
     try {
       run = RunResult.parse(await invoke('run_project', { project: target }));
       await loadRunView(target, run.run_id);
+      await loadRunList(target);
     } catch (e) {
       const message = String(e);
       if (engineErrorCode(message) === 'approval_required') {
@@ -677,6 +688,34 @@
       } else {
         error = message;
       }
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function loadRunList(target: string) {
+    runListError = '';
+    try {
+      const list = RunList.parse(await invoke('list_runs', { project: target }));
+      if (project.trim() === target) {
+        runList = list;
+        runListProject = target;
+      }
+    } catch (e) {
+      if (project.trim() === target) runListError = String(e);
+    }
+  }
+
+  async function openRun(runId: string) {
+    const target = project.trim();
+    if (!target || busy) return;
+    busy = true;
+    runViewError = '';
+    dwcaExport = null;
+    exportError = '';
+    savedArchive = '';
+    try {
+      await loadRunView(target, runId);
     } finally {
       busy = false;
     }
@@ -929,9 +968,17 @@
               {#if facts.empty > 0}
                 <fieldset>
                   <legend>Was bedeutet eine leere Zelle?</legend>
-                  <label for="answer-empty">Kein Wert erfasst (fehlend, nicht 0) – Bedeutung:</label>
+                  <label class="inline"><input type="radio" name="answer-empty-kind" value={false} bind:group={answerEmptyAsZero} disabled={rulesBusy} />
+                    Kein Wert erfasst – bleibt fehlend, nicht 0</label>
+                  <label class="inline"><input type="radio" name="answer-empty-kind" value={true} bind:group={answerEmptyAsZero} disabled={rulesBusy} />
+                    Keine vorhanden – wird als <code>0</code> gelesen (bestätigte Umwandlung)</label>
+                  <label for="answer-empty">Bedeutung in Ihren Worten</label>
                   <input id="answer-empty" type="text" bind:value={answerEmptyMeaning} disabled={rulesBusy} />
-                  <p class="note">Geplant: „keine Tiere vorhanden“ als bestätigte Umwandlung leerer Zellen in <code>0</code>.</p>
+                  {#if answerEmptyAsZero}
+                    <p class="note">Ein neuer RUN wandelt genau die {facts.empty} leeren Zellen in <code>0</code> um; das Audit listet jede mit
+                      Datei, Zeile und Spalte, vorher leer, nachher <code>0</code>. Frühere RUNs bleiben unverändert.
+                      {#if answerType && answerType !== 'integer' && answerType !== 'number'}<strong>Nur für einen Zahlen-Datentyp möglich.</strong>{/if}</p>
+                  {/if}
                 </fieldset>
               {/if}
               <label for="answer-type">Welche Werte sind gültig? Datentyp</label>
@@ -1068,6 +1115,36 @@
         </table>
       </div>
     {/if}
+    {#if runList && runListProject === project.trim() && runList.runs.length}
+      <section aria-labelledby="runs-title" class="inner">
+        <h3 id="runs-title">RUNs dieses Projekts</h3>
+        <p class="note">Jeder RUN bleibt, wie er ist. Eine geänderte Antwort führt zu einem neuen RUN mit neuer Antwort-Revision.</p>
+        <table>
+          <thead><tr><th>Gestartet</th><th>Regeldatei</th><th>Antwort-Revisionen</th><th>geändert · abgelehnt · Befunde</th><th></th></tr></thead>
+          <tbody>
+            {#each [...runList.runs].reverse() as listed (listed.run_id)}
+              {#if listed.intact}
+                <tr>
+                  <td>{listed.started_at}{#if runView?.run_id === listed.run_id} <strong>(angezeigt)</strong>{/if}</td>
+                  <td><code>{shortRevision(listed.rules_sha256)}</code></td>
+                  <td>
+                    {#each listed.fields.filter(field => answerKeys.includes(field.key)) as field}
+                      <div><code>{field.key}</code>: <code>{shortRevision(field.revision)}</code>{#if field.changed} · {field.changed} umgewandelt{/if}</div>
+                    {:else}–{/each}
+                  </td>
+                  <td>{listed.counts.changed} · {listed.counts.rejected} · {listed.counts.finding}</td>
+                  <td><button onclick={() => openRun(listed.run_id)} disabled={busy}>Anzeigen</button></td>
+                </tr>
+              {:else}
+                <tr><td colspan="5"><code>{listed.run_id}</code>: <span class="error">nicht intakt – {listed.problem}</span></td></tr>
+              {/if}
+            {/each}
+          </tbody>
+        </table>
+        {#if !answerKeys.length}<p class="note">Alle RUNs verwenden dieselben Antwort-Revisionen.</p>{/if}
+      </section>
+    {/if}
+    {#if runListError}<p role="alert" class="error">RUN-Liste nicht verfügbar: {runListError}</p>{/if}
     {#if runViewError}<p role="alert" class="error">RUN-Ansicht nicht verfügbar: {runViewError}</p>{/if}
     {#if runView && runViewProject === project.trim()}
       <section aria-labelledby="result-title" class="inner">
@@ -1106,13 +1183,14 @@
           <thead><tr><th>Feld</th><th>gelesen</th><th>geändert</th><th>unverändert</th><th>abgelehnt</th><th>außerhalb Grenzen</th></tr></thead>
           <tbody>
             {#each runView.fields.filter(field => field.read !== undefined) as field}
-              <tr><td><code>{field.key}</code></td><td>{field.read}</td><td>0</td>
+              <tr><td><code>{field.key}</code></td><td>{field.read}</td><td>{field.changed ?? 0}</td>
                 <td>{(field.valid ?? 0) + (field.missing ?? 0)}</td><td>{field.rejected}</td><td>{field.findings}</td></tr>
             {/each}
           </tbody>
         </table>
-        <p class="note">Beim Lesen ändert die Engine keine Werte: Fehlwerte bleiben fehlend, nicht lesbare Werte werden
-          abgelehnt, Werte außerhalb einer Grenze bleiben unverändert und werden als Befund gelistet.</p>
+        <p class="note">Beim Lesen ändert die Engine nur, was eine bestätigte Umwandlung vorsieht, und listet jede solche Zelle:
+          Fehlwerte bleiben sonst fehlend, nicht lesbare Werte werden abgelehnt, Werte außerhalb einer Grenze bleiben unverändert
+          und werden als Befund gelistet.</p>
         <h4>Je Schritt</h4>
         <table>
           <thead><tr><th>Schritt</th><th>Datensätze ein</th><th>aus</th><th>ausgelassen</th><th>Werte geändert</th></tr></thead>
@@ -1160,6 +1238,7 @@
             <p><strong>Archiv erzeugt:</strong> Export <code>{dwcaExport.export_id}</code></p>
             <ul>
               {#each dwcaExport.tables as table}<li>{table.row_type}: {table.rows} Datensätze ({table.file})</li>{/each}
+              {#each derivedTermStatements(dwcaExport) as sentence}<li>{sentence}</li>{/each}
               <li>eml.xml gegen das EML-2.2.0-Schema und meta.xml gegen das TDWG-Text-Schema validiert.</li>
             </ul>
             <p class="note">Nicht gegen ein GBIF-Profil oder die Darwin-Core-Begriffsliste geprüft.</p>

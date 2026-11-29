@@ -41,11 +41,12 @@ The current interface uses a **bounded set of Engine commands**: `handshake`, `i
 | Register rule file | Calls Engine with draft path | Validates and stores the rule file content-addressed; nothing is confirmed |
 | Show confirmation status | Calls Engine with returned SHA | Reports the rule set and every field revision with its confirmation |
 | Confirm as a whole | Calls Engine with SHA and the confirming person's name | Records confirmations of the rule set and every defined field; open (`unresolved`) fields stay unconfirmed |
-| Answer the questions about a field | Reads facts via `inspect-field`; writes the answers as one field definition to `configurations/drafts/field-answer.json` and calls `revise-field` | Reports cells, empty cells, zeros and samples without a suggestion; writes a new rule file revision with `parent_sha256`; the changed field is unconfirmed |
+| Answer the questions about a field | Reads facts via `inspect-field`; writes the answers as one field definition to `configurations/drafts/field-answer.json` and calls `revise-field` | Reports cells, empty cells, zeros and samples without a suggestion; writes a new rule file revision with `parent_sha256`; the changed field is unconfirmed. "None present" for empty cells becomes `fairmorph.conversions` (`""` → `0`) |
 | Confirm one field | Calls Engine with SHA, field key and the confirming person's name | Records the confirmation of that field revision |
 | Select rule file | Calls Engine with SHA | Pins the active rule file in `project.json` |
 | Run/verify | Calls Engine with project path | Stops with `approval_required` while the rule set or a used field is unconfirmed; otherwise executes the selected rule file, persists verified artifacts and the value audit; verifies project |
-| Show the RUN | Calls Engine `show-run` with the new RUN ID | Verifies the RUN and returns its confirmations, counts per field and step, and the audit entries with source file, row and column; the Workbench restates them in plain words |
+| List RUNs | Calls Engine `list-runs` with the project path | Lists every RUN with its rule file, rule set revision, field revisions and counts; checks artefact checksums |
+| Show the RUN | Calls Engine `show-run` with the new or a listed RUN ID | Verifies the RUN and returns its confirmations, counts per field and step, and the audit entries with source file, row and column; the Workbench restates them in plain words |
 | Export Darwin Core Archive | Calls Engine `export-dwca` with the RUN ID | Builds `exports/<export-id>/package/dwca.zip` with `meta.xml` and `eml.xml` from the RUN, the rule file's `mappings.dwca` and the approved dataset metadata |
 | Save archive | Native save dialog; copies `dwca.zip` to a place outside the project | – |
 | Save dataset metadata | `configurations/drafts/dataset-metadata.json` (title, abstract, licence, creator, contact) | Stages a **separate** immutable metadata revision when requested |

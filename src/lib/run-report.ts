@@ -1,4 +1,4 @@
-import type { AuditValueInfo, RunViewInfo } from './engine-protocol';
+import type { AuditValueInfo, DwcaExportInfo, RunListInfo, RunViewInfo } from './engine-protocol';
 
 // Plain-language statements about a verified RUN. They restate the Engine's counts
 // and confirmations; the Workbench adds no interpretation of its own.
@@ -31,6 +31,17 @@ function count(value: number | undefined, one: string, many: string): string {
   return `${value ?? 0} ${value === 1 ? one : many}`;
 }
 
+function token(value: string): string {
+  return value === '' ? 'leere Zelle' : `„${value}“`;
+}
+
+type Conversions = Record<string, { value: number; meaning: string }>;
+
+function conversions(field: Field): Conversions {
+  const extension = (field.definition?.fairmorph ?? {}) as { conversions?: Conversions };
+  return extension.conversions ?? {};
+}
+
 /** One statement per confirmed field the RUN applied, in the order of the rule file. */
 export function fieldStatements(view: RunViewInfo): FieldStatement[] {
   const confirmations = new Map(view.approval.fields.map(field => [field.key, field.confirmation]));
@@ -40,6 +51,11 @@ export function fieldStatements(view: RunViewInfo): FieldStatement[] {
     const sentences = [`${count(field.read, 'Zelle', 'Zellen')} gelesen.`];
     if (field.zeros !== undefined) {
       sentences.push(`${count(field.zeros, 'Null', 'Nullen')} als 0 übernommen.`);
+    }
+    for (const [source, conversion] of Object.entries(conversions(field))) {
+      sentences.push(`${count(field.changed, 'Zelle', 'Zellen')} (${token(source)}) nach der bestätigten `
+        + `Umwandlung als ${conversion.value} gelesen – „${conversion.meaning}“; jede im Audit mit Datei, `
+        + 'Zeile und Spalte.');
     }
     sentences.push(`${count(field.missing, 'Zelle', 'Zellen')} mit Fehlwert (${missingTokens(field)}) `
       + 'als fehlend übernommen, nicht als 0.');
@@ -74,6 +90,35 @@ export function formatAuditValue(value: AuditValueInfo): string {
   if (value.type === 'missing') return 'fehlend';
   if (value.type === 'string' && value.value === '') return 'leer';
   return String(value.value);
+}
+
+/** Darwin Core terms the Engine set from confirmed meanings, in plain words. */
+export function derivedTermStatements(exported: DwcaExportInfo): string[] {
+  return exported.derived_terms.map(item => {
+    if (item.absent + item.present === 0) {
+      return `${item.term} nicht gesetzt: keine Zählung stammt aus einem Feld, dessen 0 als `
+        + '„gezählt, keine gefunden“ bestätigt ist.';
+    }
+    const others = item.other_fields.length
+      ? ` Werte aus ${item.other_fields.join(', ')} erhalten keinen Status.` : '';
+    return `${item.term} aus der bestätigten Bedeutung von 0 in ${item.fields.join(', ')}: `
+      + `${item.absent} absent (Zählung 0), ${item.present} present, ${item.not_set} ohne Status.${others}`;
+  });
+}
+
+type ListedRun = Extract<RunListInfo['runs'][number], { intact: true }>;
+
+/** Field keys whose answer revision differs between the listed RUNs. */
+export function changedAnswers(list: RunListInfo): string[] {
+  const runs = list.runs.filter((run): run is ListedRun => run.intact);
+  const revisions = new Map<string, Set<string>>();
+  for (const run of runs) {
+    for (const field of run.fields) {
+      if (!revisions.has(field.key)) revisions.set(field.key, new Set());
+      revisions.get(field.key)!.add(field.revision);
+    }
+  }
+  return [...revisions].filter(([, values]) => values.size > 1).map(([key]) => key);
 }
 
 export const ENTRY_KINDS: Record<string, string> = {

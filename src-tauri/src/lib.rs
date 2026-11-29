@@ -23,6 +23,7 @@ pub fn run() {
             engine::select_registered_rules,
             engine::run_project,
             engine::show_run,
+            engine::list_runs,
             engine::export_dwca,
             engine::save_export_archive,
             engine::verify_project,

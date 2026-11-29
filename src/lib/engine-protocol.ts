@@ -235,6 +235,7 @@ export const RunView = z.object({
     type: z.string().optional(),
     read: Count.optional(),
     missing: Count.optional(),
+    changed: Count.optional(),
     valid: Count.optional(),
     zeros: Count.optional(),
     rejected: Count.optional(),
@@ -288,7 +289,42 @@ export const DwcaExport = z.object({
   archive_sha256: Sha256,
   dataset_metadata_revision_sha256: Sha256,
   tables: z.array(z.object({ row_type: z.string().min(1), file: z.string().min(1), rows: Count })),
+  derived_terms: z.array(z.object({
+    row_type: z.string().min(1),
+    term: z.string().min(1),
+    from_term: z.string().min(1),
+    fields: z.array(z.string()),
+    other_fields: z.array(z.string()),
+    absent: Count,
+    present: Count,
+    not_set: Count
+  }).passthrough()).default([]),
   eml_schema_validated: z.literal(true),
   meta_xml_schema_validated: z.literal(true)
 });
 export type DwcaExportInfo = z.infer<typeof DwcaExport>;
+
+/** All RUNs of a project with the rule file and answer revisions each relied on (list-runs). */
+export const RunList = z.object({
+  runs: z.array(z.union([
+    z.object({
+      run_id: z.string().min(1),
+      intact: z.literal(true),
+      started_at: z.string().min(1),
+      engine_version: z.string().min(1),
+      rules_sha256: Sha256,
+      rule_set_revision: Sha256,
+      fields: z.array(z.object({
+        key: z.string().min(1),
+        revision: Sha256,
+        confirmed_at: z.string().nullable(),
+        changed: Count.optional(),
+        missing: Count.optional(),
+        zeros: Count.optional()
+      }).passthrough()),
+      counts: RunResult.shape.counts
+    }),
+    z.object({ run_id: z.string().min(1), intact: z.literal(false), problem: z.string() })
+  ]))
+});
+export type RunListInfo = z.infer<typeof RunList>;

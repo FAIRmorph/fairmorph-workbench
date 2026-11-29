@@ -1,6 +1,7 @@
 /**
  * Data-independent Engine CLI integration test for the Workbench result, audit and
- * export sequence: run -> show-run -> dataset metadata -> export-dwca.
+ * export sequence: run -> show-run -> dataset metadata -> export-dwca, then a changed
+ * empty-cell answer -> revise-field -> confirm the field -> new RUN -> list-runs.
  * Uses synthetic inputs only. Run with: node scripts/test-run-export.mjs
  */
 import assert from 'node:assert/strict';
@@ -90,9 +91,45 @@ try {
   assert.equal(exported.source_run_id, run.run_id);
   assert.deepEqual(exported.tables, [{ row_type: 'Occurrence', file: 'occurrence.csv', rows: 3 }]);
   assert.equal(exported.eml_schema_validated, true);
+  // The confirmed meaning of zero is absence: the Engine sets occurrenceStatus, the empty cell gets none.
+  assert.deepEqual([exported.derived_terms[0].absent, exported.derived_terms[0].present,
+    exported.derived_terms[0].not_set], [1, 1, 1]);
   assert.equal(cli('show-run', ['--run-id', run.run_id]).exports[0].export_id, exported.export_id);
   assert.equal(cli('verify-project').exports, 1);
-  console.log('Run and export integration PASS: run/show-run/located finding/metadata/export-dwca/verify');
+
+  // Changed answer: an empty cell means "none present" and is read as 0.
+  const answer = draft('field-answer.json', {
+    resource: 'counts', name: 'count', type: 'integer', description: 'Synthetic count',
+    constraints: { minimum: 0, maximum: 100 }, missingValues: [],
+    fairmorph: { status: 'defined', counting_unit: 'individual', zero_meaning: 'absence',
+      conversions: { '': { value: 0, meaning: 'none present' } } }
+  });
+  const revised = cli('revise-field', ['--rules-sha256', rules_sha256, '--definition', answer]);
+  assert.equal(revised.parent_sha256, rules_sha256);
+  assert.equal(revised.field.confirmation, null);
+  assert.equal(revised.rule_set.confirmation === null, false);
+  cli('confirm-rules', ['--rules-sha256', revised.rules_sha256, '--confirmed-by', 'Synthetic Tester',
+    '--field', 'counts/count']);
+  cli('select-rules', ['--rules-sha256', revised.rules_sha256]);
+  const second = cli('run');
+  assert.deepEqual(second.counts, { changed: 1, rejected: 0, finding: 1 });
+  const secondView = cli('show-run', ['--run-id', second.run_id]);
+  const converted = secondView.entries.filter(entry => entry.kind === 'changed');
+  assert.deepEqual(converted.map(entry => [entry.source_row, entry.source_column, entry.before, entry.after]),
+    [[3, 'count', { type: 'string', value: '' }, { type: 'integer', value: 0 }]]);
+  const secondExport = cli('export-dwca', ['--run-id', second.run_id]);
+  assert.equal(secondExport.derived_terms[0].absent, 2);
+
+  const runs = cli('list-runs').runs;
+  assert.deepEqual(runs.map(item => item.run_id), [run.run_id, second.run_id]);
+  const revisions = runs.map(item => item.fields.find(field => field.key === 'counts/count'));
+  assert.notEqual(revisions[0].revision, revisions[1].revision);
+  assert.deepEqual(revisions.map(field => [field.changed, field.missing]), [[0, 1], [1, 0]]);
+  // The first RUN is unchanged and still verifies.
+  assert.deepEqual(cli('show-run', ['--run-id', run.run_id]).counts, { changed: 0, rejected: 0, finding: 1 });
+  assert.equal(cli('verify-project').exports, 2);
+  console.log('Run and export integration PASS: run/show-run/located finding/metadata/export-dwca/'
+    + 'occurrenceStatus/changed answer/conversion audit/list-runs/verify');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
