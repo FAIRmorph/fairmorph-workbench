@@ -46,8 +46,10 @@ export const en = {
   stepState: { locked: 'not yet available', todo: 'to do', done: 'done' },
   person: {
     label: 'Your name',
-    hint: 'Recorded with every confirmation you give. It stays in the project folder.',
-    needed: 'Enter your name to confirm.'
+    required: 'required',
+    hint: 'Recorded with every confirmation you give.',
+    needed: 'Needed for every confirmation you give.',
+    local: 'Stays on this computer: no cloud upload, no processing outside your computer.'
   },
   start: {
     heading: 'Start',
@@ -55,6 +57,7 @@ export const en = {
     openHeading: 'Open a project',
     openText: 'Choose a project folder. Its files, rule file, confirmations, dataset description and runs load automatically.',
     openButton: 'Open project folder …',
+    nameFirst: 'Enter your name first.',
     newHeading: 'New project',
     newText: 'The project folder holds the unchanged originals, the rule file with every answer, and all runs.',
     name: 'Project name',

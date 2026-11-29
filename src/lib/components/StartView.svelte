@@ -11,7 +11,8 @@
   let template = $state<RulesTemplateInfo | null>(null);
   let files = $state<Record<string, string>>({});
   let target = $derived(projectTarget(parent, name));
-  let ready = $derived(canCreateProject(name, parent, template?.inputs, files));
+  let named = $derived(!!wb.person.trim());
+  let ready = $derived(named && canCreateProject(name, parent, template?.inputs, files));
 
   async function chooseLocation() {
     const chosen = await wb.chooseLocation();
@@ -39,14 +40,15 @@
 <section aria-labelledby="start-title">
   <h2 id="start-title">{t.start.heading}</h2>
   <p class="lead">{t.start.intro}</p>
-  <div class="person"><PersonName id="start-person" /></div>
+  <div class="person"><PersonName id="start-person" required /></div>
 </section>
 
 <div class="cards">
   <section aria-labelledby="open-title">
     <h3 id="open-title">{t.start.openHeading} <Badge label="real" /></h3>
     <p class="note">{t.start.openText}</p>
-    <button class="primary" onclick={() => wb.chooseProjectFolder()} disabled={!!wb.busy}>{t.start.openButton}</button>
+    <button class="primary" onclick={() => wb.chooseProjectFolder()} disabled={!named || !!wb.busy}>{t.start.openButton}</button>
+    {#if !named}<p class="note">{t.start.nameFirst}</p>{/if}
   </section>
 
   <section aria-labelledby="new-title">
@@ -77,11 +79,12 @@
       {/each}
     {/if}
     <button class="primary" onclick={create} disabled={!ready || !!wb.busy}>{t.start.create}</button>
+    {#if !named}<p class="note">{t.start.nameFirst}</p>{/if}
   </section>
 </div>
 
 <style>
-  .lead { font-size: 1.05rem; line-height: 1.55; max-width: 60ch; }
+  .lead { font-size: .9rem; line-height: 1.45; color: var(--muted); max-width: 70ch; margin: 0 0 .75rem; }
   .person { max-width: 24rem; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
   .row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .75rem; }
