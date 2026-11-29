@@ -957,7 +957,7 @@ dependencies = [
 
 [[package]]
 name = "fairmorph-workbench"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "dunce",
  "serde",

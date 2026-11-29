@@ -9,7 +9,7 @@
   "dataset_metadata": "dataset-metadata.json",
   "source": {
     "repository": "https://github.com/FAIRmorph/fairmorph-validations",
-    "revision": "fc0c8f17d95a8b1fc7012a940078eec3f38f9916",
+    "revision": "06a9fd16abb55867e3bf48c85a3a87cb9e4c3003",
     "files": {
       "cs-phoc-events.csv": "cs-phoc/example/cs-phoc-events.csv",
       "cs-phoc-counts.csv": "cs-phoc/example/cs-phoc-counts.csv",
@@ -21,7 +21,7 @@
   "sha256": {
     "cs-phoc-events.csv": "4362ae650cb72cc74901f7719920db5c8bbcfdc2ee09842595d04bf5e587bddc",
     "cs-phoc-counts.csv": "be4a28aa5036dea103e9e6bbc6af5fef13d80354ef2750e0960bf78e320c3545",
-    "rules.json": "0956cf47abbaf7d69b66282e40beed8cd2127f498c107bd0cff4e1205da9b4fb",
+    "rules.json": "eb0e8a6b156299cd2b3db8d6406bec40a5d127e52440ef41cc4a8d5f4033adf0",
     "dataset-metadata.json": "dc46f6c738e58ac95af58c8fb314eb4897042302a4d3df8895840aad02f8523d",
     "LICENSE-CC0-1.0": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
   }
