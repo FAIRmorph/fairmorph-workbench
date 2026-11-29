@@ -17,8 +17,13 @@
 <section aria-labelledby="compare-title">
   <h2 id="compare-title">{t.compare.heading} <Badge label="demonstrated" /></h2>
   <p class="note">{t.compare.text}</p>
+  <dl class="explain">
+    <div><dt>1 · {t.compare.whatHeading}</dt><dd>{t.compare.what}</dd></div>
+    <div><dt>2 · {t.compare.effectHeading}</dt><dd>{t.compare.effect}</dd></div>
+    <div><dt>3 · {t.compare.whereHeading}</dt><dd>{t.compare.where}</dd></div>
+  </dl>
   {#each wb.questions as key (key)}
-    <button onclick={() => change(key)} disabled={!!wb.busy}>{t.compare.change(key)}</button>
+    <button class="primary" onclick={() => change(key)} disabled={!!wb.busy}>{t.compare.change(key)}</button>
   {/each}
 
   <h3>{t.compare.runs}</h3>
@@ -54,4 +59,8 @@
 
 <style>
   tr.shown { background: #f8fafc; }
+  .explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; margin: 1rem 0 1.25rem; }
+  .explain > div { border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; background: var(--canvas); }
+  .explain dt { font-weight: 600; margin-bottom: .3rem; }
+  .explain dd { margin: 0; font-size: .9rem; line-height: 1.45; color: #334155; }
 </style>
