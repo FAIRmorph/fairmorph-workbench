@@ -202,8 +202,9 @@ export const en = {
     confirmedBy: (by: string, at: string) => `approved by ${by} on ${at}`,
     answerRevision: (revision: string) => `answer revision ${revision}`,
     notApplied: (fields: string) => `Defined but not confirmed, therefore not applied: ${fields}`,
-    stepLine: (purpose: string, left: number, changed: number) =>
-      `${purpose} – ${plural(left, 'record', 'records')} left out, ${plural(changed, 'value', 'values')} changed.`,
+    stepCounts: (left: number, changed: number) =>
+      `${plural(left, 'record', 'records')} left out, ${plural(changed, 'value', 'values')} changed.`,
+    stepsSource: 'Step descriptions in quotes come from the rule file; the counts come from the Engine.',
     totals: (changed: number, rejected: number, findings: number) =>
       `In total: ${plural(changed, 'changed value', 'changed values')} · ${plural(rejected, 'rejected value', 'rejected values')} · ${plural(findings, 'value', 'values')} outside a confirmed limit. Nothing was changed silently: every change, rejection and finding is listed in the audit.`,
     otherRuns: 'Show another run',
@@ -230,6 +231,7 @@ export const en = {
     noEntries: 'No entries: no value was changed or rejected, and no value lies outside a confirmed limit.',
     firstEntries: (shown: number, total: number) => `The first ${shown} of ${total} entries. Filtering and paging are planned.`,
     rowNote: 'Rows count in the original file; the header is row 1.',
+    stepSource: 'Step descriptions in quotes come from the rule file; the counts come from the Engine.',
     kinds: { changed: 'changed', rejected: 'rejected', finding: 'outside limit' } as Record<string, string>,
     missing: 'missing',
     empty: 'empty'

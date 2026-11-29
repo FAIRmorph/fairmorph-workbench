@@ -33,11 +33,12 @@
       <thead><tr><th>{t.audit.step}</th><th>{t.audit.recordsIn}</th><th>{t.audit.recordsOut}</th><th>{t.audit.leftOut}</th><th>{t.audit.valuesChanged}</th></tr></thead>
       <tbody>
         {#each run.steps as step (step.step_id)}
-          <tr><td title={step.operator}>{step.purpose ?? step.step_id}</td>
+          <tr><td title={step.operator}><q class="from-rules">{step.purpose ?? step.step_id}</q></td>
             <td>{step.input_rows.join(' + ')}</td><td>{step.output_rows}</td><td>{step.records_left_out}</td><td>{step.values_changed}</td></tr>
         {/each}
       </tbody>
     </table>
+    <p class="note">{t.audit.stepSource}</p>
   {:else}
     {#if run.entries_total === 0}
       <p>{t.audit.noEntries}</p>

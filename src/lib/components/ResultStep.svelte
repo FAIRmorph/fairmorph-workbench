@@ -30,9 +30,10 @@
     {#if notApplied.length}<p class="note">{t.result.notApplied(notApplied.join(', '))}</p>{/if}
     <ul class="steps">
       {#each run.steps as step (step.step_id)}
-        <li>{t.result.stepLine(step.purpose ?? step.step_id, step.records_left_out, step.values_changed)}</li>
+        <li><q class="from-rules">{step.purpose ?? step.step_id}</q> – {t.result.stepCounts(step.records_left_out, step.values_changed)}</li>
       {/each}
     </ul>
+    <p class="note">{t.result.stepsSource}</p>
     <p class="totals">{t.result.totals(run.counts.changed, run.counts.rejected, run.counts.finding)}</p>
     <AuditView {run} />
   {:else}

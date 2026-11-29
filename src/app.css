@@ -22,5 +22,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-size: .92
 th, td { border-bottom: 1px solid #e2e8f0; padding: .45rem .5rem; vertical-align: top; }
 th { font-weight: 600; color: var(--muted); }
 code { font-family: ui-monospace, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; font-size: .88em; overflow-wrap: anywhere; }
+/* Text quoted from the rule file: input prepared for the data, not output of the software. */
+.from-rules { color: #1e40af; }
 .required { font-weight: normal; font-size: .85rem; color: #9f1239; }
 .error { color: #9f1239; white-space: pre-wrap; overflow-wrap: anywhere; }
