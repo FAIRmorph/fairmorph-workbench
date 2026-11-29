@@ -34,13 +34,17 @@ jobs:
         with:
           path: fairmorph-workbench
 
+      - name: Read pinned Engine revision
+        id: engine-pin
+        shell: bash
+        run: echo "sha=$(tr -d '[:space:]' < fairmorph-workbench/ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
+
       - name: Checkout Engine
         uses: actions/checkout@v4
         with:
           repository: fairmorph/fairmorph-engine
           path: fairmorph-engine
-          # Pinned Engine revision from the verified v0.1.0 release build.
-          ref: a534d8c8e573b188e8a359c297a31f03f7bcc46a
+          ref: ${{ steps.engine-pin.outputs.sha }}
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -106,6 +110,7 @@ jobs:
           fi
           "$bin" poc --records 2 > engine-smoke.ndjson
           python -c "import json; assert any(json.loads(line).get('event') == 'result' for line in open('engine-smoke.ndjson'))"
+          cmp ENGINE_REVISION src-tauri/engine/ENGINE_REVISION
 
       - name: Build Tauri Desktop App
         working-directory: fairmorph-workbench
@@ -146,6 +151,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout Engine pin
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: ENGINE_REVISION
+          sparse-checkout-cone-mode: false
+
+      - name: Read pinned Engine revision
+        id: engine-pin
+        shell: bash
+        run: echo "sha=$(tr -d '[:space:]' < ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
+
       - name: Download Built Artifacts
         uses: actions/download-artifact@v4
         with:
@@ -186,6 +202,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           fail_on_unmatched_files: true
+          append_body: true
+          body: |
+
+            Bundled Engine: [FAIRmorph/fairmorph-engine@${{ steps.engine-pin.outputs.sha }}](https://github.com/FAIRmorph/fairmorph-engine/commit/${{ steps.engine-pin.outputs.sha }})
           files: |
             release-assets/publish/*
 
