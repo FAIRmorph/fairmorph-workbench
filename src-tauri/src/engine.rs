@@ -356,8 +356,8 @@ fn rules_template(template: &Path) -> Result<Value, String> {
     ).map_err(|e| format!("Invalid rule file JSON: {e}"))?;
     let obj = data.as_object().ok_or("Rule file must be a JSON object")?;
     if obj.keys().any(|key| !matches!(key.as_str(),
-        "schema_version" | "title" | "resources" | "fields" | "steps" | "outputs")) {
-        return Err("A rule file template may contain only schema_version, title, resources, fields, steps and outputs".into());
+        "schema_version" | "title" | "resources" | "fields" | "steps" | "outputs" | "mappings")) {
+        return Err("A rule file template may contain only schema_version, title, resources, fields, steps, outputs and mappings".into());
     }
     if data.get("schema_version").and_then(Value::as_str) != Some("fairmorph.rules/1") {
         return Err("Unsupported rule file schema_version; expected fairmorph.rules/1".into());
@@ -754,26 +754,93 @@ pub async fn dataset_metadata_status(app: AppHandle, project: String) -> Result<
     }).await.map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
-pub async fn save_dataset_metadata_draft(
-    project: String, title: String, parent_revision_sha256: Option<String>,
-) -> Result<(), String> {
-    let project = validate_project(&project)?;
-    let title = title.trim();
+#[derive(serde::Deserialize)]
+pub struct Person {
+    given_name: Option<String>,
+    surname: String,
+    organization: Option<String>,
+    email: Option<String>,
+    orcid: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct DatasetMetadataDraft {
+    title: String,
+    abstract_text: Option<String>,
+    license: Option<String>,
+    creators: Vec<Person>,
+    contacts: Vec<Person>,
+    parent_revision_sha256: Option<String>,
+}
+
+const LICENSES: [&str; 3] = [
+    "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    "https://creativecommons.org/licenses/by/4.0/legalcode",
+    "https://creativecommons.org/licenses/by-nc/4.0/legalcode",
+];
+
+fn trimmed(value: &Option<String>) -> Option<&str> {
+    value.as_deref().map(str::trim).filter(|v| !v.is_empty())
+}
+
+fn person(person: &Person) -> Result<Value, String> {
+    let surname = person.surname.trim();
+    if surname.is_empty() {
+        return Err("Every named person needs a surname".into());
+    }
+    let mut entry = serde_json::Map::new();
+    entry.insert("surname".into(), json!(surname));
+    for (key, value) in [("given_name", &person.given_name), ("organization", &person.organization),
+                         ("email", &person.email), ("orcid", &person.orcid)] {
+        if let Some(value) = trimmed(value) {
+            entry.insert(key.into(), json!(value));
+        }
+    }
+    Ok(Value::Object(entry))
+}
+
+/// The dataset metadata draft as the Engine contract expects it. A draft is not an approval.
+fn dataset_metadata_document(draft: &DatasetMetadataDraft) -> Result<Value, String> {
+    let title = draft.title.trim();
     if title.chars().count() < 5 || title.chars().count() > 255 {
         return Err("Title must be between 5 and 255 characters".into());
     }
-    if let Some(ref sha) = parent_revision_sha256 {
+    if let Some(ref sha) = draft.parent_revision_sha256 {
         validate_revision_sha(sha)?;
     }
-    // A draft is NOT a revision or an approval. The Engine verifies the parent
-    // against the current pointer on stage, before registering immutable bytes.
-    let document = json!({
+    let mut document = json!({
         "schema_version": "fairmorph.dataset-metadata/1",
         "title": title,
-        "parent_revision_sha256": parent_revision_sha256,
+        "parent_revision_sha256": draft.parent_revision_sha256,
     });
-    atomic_draft_write(&project, "dataset-metadata.json", &document)
+    if let Some(text) = trimmed(&draft.abstract_text) {
+        document["abstract"] = json!(text);
+    }
+    if let Some(license) = trimmed(&draft.license) {
+        if !LICENSES.contains(&license) {
+            return Err("Choose one of the offered licences".into());
+        }
+        document["license"] = json!(license);
+    }
+    let creators = draft.creators.iter().map(person).collect::<Result<Vec<_>, _>>()?;
+    let contacts = draft.contacts.iter().map(person).collect::<Result<Vec<_>, _>>()?;
+    if !creators.is_empty() {
+        document["creators"] = json!(creators);
+    }
+    if !contacts.is_empty() {
+        document["contacts"] = json!(contacts);
+    }
+    Ok(document)
+}
+
+#[tauri::command]
+pub async fn save_dataset_metadata_draft(
+    project: String, draft: DatasetMetadataDraft,
+) -> Result<(), String> {
+    let project = validate_project(&project)?;
+    // A draft is NOT a revision or an approval. The Engine verifies the parent
+    // against the current pointer on stage, before registering immutable bytes.
+    atomic_draft_write(&project, "dataset-metadata.json", &dataset_metadata_document(&draft)?)
 }
 
 #[tauri::command]
@@ -807,9 +874,86 @@ pub async fn confirm_dataset_metadata(
     }).await.map_err(|e| e.to_string())?
 }
 
+fn validate_run_id(run_id: &str) -> Result<(), String> {
+    // RUN and export identifiers: YYYYMMDDTHHMMSSZ-<12 hex>.
+    let bytes = run_id.as_bytes();
+    let valid = bytes.len() == 29
+        && bytes[..8].iter().all(u8::is_ascii_digit)
+        && bytes[8] == b'T'
+        && bytes[9..15].iter().all(u8::is_ascii_digit)
+        && bytes[15] == b'Z'
+        && bytes[16] == b'-'
+        && bytes[17..].iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c));
+    if valid { Ok(()) } else { Err("Invalid RUN or export identifier".into()) }
+}
+
+/// Verified RUN with its confirmations, counts and audit entries (Engine `show-run`).
+#[tauri::command]
+pub async fn show_run(app: AppHandle, project: String, run_id: String) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    validate_run_id(&run_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = engine_command(&app)?;
+        cmd.arg("show-run").arg("--project").arg(&project).arg("--run-id").arg(&run_id);
+        let result = execute_command(app, cmd)?;
+        if result.get("run_id").and_then(Value::as_str) != Some(run_id.as_str()) {
+            return Err("Engine returned a different RUN".into());
+        }
+        Ok(result)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Darwin Core Archive with EML from a verified RUN (Engine `export-dwca`).
+#[tauri::command]
+pub async fn export_dwca(app: AppHandle, project: String, run_id: String) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    validate_run_id(&run_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = engine_command(&app)?;
+        cmd.arg("export-dwca").arg("--project").arg(&project).arg("--run-id").arg(&run_id);
+        let result = execute_command(app, cmd)?;
+        if result.get("source_run_id").and_then(Value::as_str) != Some(run_id.as_str()) {
+            return Err("Engine exported a different RUN".into());
+        }
+        Ok(result)
+    }).await.map_err(|e| e.to_string())?
+}
+
+fn export_archive(project: &Path, export_id: &str) -> Result<PathBuf, String> {
+    validate_run_id(export_id)?;
+    let directory = project.join("exports").join(export_id);
+    let archive = directory.join("package").join("dwca.zip");
+    if directory.is_symlink() || archive.is_symlink() || !archive.is_file()
+        || !directory.join("export-manifest.json").is_file() {
+        return Err("Export archive not found in the project".into());
+    }
+    Ok(archive)
+}
+
+/// Copy a finished archive out of the project to a place the user chooses.
+#[tauri::command]
+pub async fn save_export_archive(
+    app: AppHandle, project: String, export_id: String,
+) -> Result<Option<String>, String> {
+    let project = validate_project(&project)?;
+    let archive = export_archive(&project, &export_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = app.dialog().file().add_filter("Darwin Core Archive", &["zip"])
+            .set_file_name(format!("dwca-{export_id}.zip")).blocking_save_file();
+        let Some(target) = picked else { return Ok(None) };
+        let target = target.into_path().map_err(|e| e.to_string())?;
+        if target.starts_with(&project) {
+            return Err("Save the archive outside the project folder".into());
+        }
+        fs::copy(&archive, &target).map_err(|e| format!("Cannot save archive: {e}"))?;
+        Ok(Some(target.display().to_string()))
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{atomic_draft_write, validate_project, new_project_target, resource_role, import_source_path, configured_rules, ResourceBinding};
+    use super::{atomic_draft_write, validate_project, new_project_target, resource_role, import_source_path, configured_rules, ResourceBinding,
+        dataset_metadata_document, validate_run_id, export_archive, DatasetMetadataDraft, Person};
     use serde_json::json;
 
     #[test]
@@ -1137,6 +1281,58 @@ mod tests {
         })).unwrap();
         assert!(std::fs::read_to_string(&draft).unwrap().contains("Second scientific"));
         assert_eq!(std::fs::read_to_string(&pinned).unwrap(), "unchanged");
+        std::fs::remove_dir_all(&temporary).unwrap();
+    }
+
+    fn draft(creators: Vec<Person>, license: Option<&str>) -> DatasetMetadataDraft {
+        DatasetMetadataDraft {
+            title: "  Synthetic survey counts ".into(),
+            abstract_text: Some(" ".into()),
+            license: license.map(String::from),
+            contacts: vec![],
+            creators,
+            parent_revision_sha256: None,
+        }
+    }
+
+    fn ada() -> Person {
+        Person { given_name: Some("Ada".into()), surname: " Example ".into(),
+                 organization: Some("".into()), email: None, orcid: None }
+    }
+
+    #[test]
+    fn dataset_metadata_draft_keeps_only_given_values() {
+        let document = dataset_metadata_document(&draft(vec![ada()],
+            Some("https://creativecommons.org/publicdomain/zero/1.0/legalcode"))).unwrap();
+        assert_eq!(document["title"], "Synthetic survey counts");
+        assert_eq!(document["creators"], json!([{"given_name": "Ada", "surname": "Example"}]));
+        assert!(document.get("abstract").is_none());
+        assert!(document.get("contacts").is_none());
+        assert!(dataset_metadata_document(&draft(vec![], Some("https://example.org/licence"))).is_err());
+        let mut nameless = ada();
+        nameless.surname = " ".into();
+        assert!(dataset_metadata_document(&draft(vec![nameless], None)).is_err());
+    }
+
+    #[test]
+    fn run_and_export_identifiers_are_checked_before_use() {
+        assert!(validate_run_id("20261129T025621Z-c4951211fb98").is_ok());
+        for invalid in ["", "../20261129T025621Z-c495", "20261129T025621Z-C4951211FB98",
+                        "20261129T025621Z-c4951211fb98/..", "2026112xT025621Z-c4951211fb98"] {
+            assert!(validate_run_id(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn export_archive_must_exist_inside_the_project() {
+        let temporary = std::env::temp_dir().join(format!("fairmorph-export-test-{}", std::process::id()));
+        let export = temporary.join("exports/20261129T025621Z-c4951211fb98");
+        std::fs::create_dir_all(export.join("package")).unwrap();
+        assert!(export_archive(&temporary, "20261129T025621Z-c4951211fb98").is_err());
+        std::fs::write(export.join("package/dwca.zip"), b"zip").unwrap();
+        std::fs::write(export.join("export-manifest.json"), b"{}").unwrap();
+        assert!(export_archive(&temporary, "20261129T025621Z-c4951211fb98").unwrap().ends_with("package/dwca.zip"));
+        assert!(export_archive(&temporary, "../../etc").is_err());
         std::fs::remove_dir_all(&temporary).unwrap();
     }
 

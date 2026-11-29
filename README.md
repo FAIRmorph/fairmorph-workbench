@@ -12,19 +12,21 @@ The [v0.1.2 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releas
 
 ## What the demonstrator shows
 
-**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Planned**: goal of the funded development.
+**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Partial**: parts are demonstrated. **Planned**: goal of the funded development.
 
 | Task | Status | Details |
 | --- | --- | --- |
 | Connect to the Engine | Demonstrated | Local process handshake and connection status |
 | Create or open a project | Demonstrated | New local project folder; existing folders are never overwritten |
 | Import files | Demonstrated | Original files stay unchanged; the app shows each file's checksum |
-| Confirm and run a rule file | Demonstrated | Bind a prepared rule file to imported files, see which field definitions and steps are confirmed, confirm them by name, run it and inspect the result tables and audit counts |
+| Confirm and run a rule file | Demonstrated | Bind a prepared rule file to imported files, see which field definitions and steps are confirmed, confirm them by name and run it |
+| Result and audit | Demonstrated | The verified RUN in plain words – per confirmed field how many zeros were kept as zero, how many missing cells were kept as missing and which answer revision was used – and an audit view with counts per field and step and every changed, rejected or out-of-limit value with file, row, column and the value before and after |
 | Check integrity | Demonstrated | Verify that sources and RUNs are unchanged |
-| Dataset title | Demonstrated | Edit, register and confirm a versioned title |
+| Dataset metadata | Demonstrated | Edit, register and confirm a versioned title, creator, contact, abstract and licence |
 | Answer the questions for one field | Demonstrated | For a field left open in a prepared rule file: the app shows how many cells hold `0`, how many are empty and sample values, offers no suggested answer, and records your answers (meaning, zero, empty cells, type, limits) as a new rule file revision that you confirm |
 | Guided questions about field meanings, units and missing values for any field | Planned | Core of the funded development phase |
-| Data Package, Darwin Core Archive and EML export from the app | Planned | Available in the Engine as a prototype |
+| Darwin Core Archive with EML | Partial | The Engine builds the archive from the RUN, the rule file's Darwin Core mapping and the confirmed dataset metadata; EML `methods` names the RUN and the answer revisions; you save it where you choose. EML and `meta.xml` are validated against their official schemas, not against a GBIF profile |
+| Data Package export from the app | Planned | Available in the Engine |
 
 ## Privacy and network
 

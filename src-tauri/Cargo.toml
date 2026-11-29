@@ -16,7 +16,7 @@ categories = [
     "gui",
     "parsing",
 ]
-keywords = ["research-data","data-curation","local-first","desktop-workbench","tauri","reproducible-workflows"]
+keywords = ["research-data", "data-curation", "local-first", "desktop-workbench", "tauri", "reproducible-workflows"]
 
 [lib]
 name = "fairmorph_workbench_lib"

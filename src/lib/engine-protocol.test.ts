@@ -59,12 +59,14 @@ describe('Project-file dataset metadata revision responses', () => {
   const sha = 'a'.repeat(64);
   it('accepts unconfigured and explicitly approved metadata', () => {
     expect(DatasetMetadataStatus.parse({
-      status: 'unconfigured', title: null, revision_sha256: null
+      status: 'unconfigured', title: null, revision_sha256: null, metadata: null
     }).status).toBe('unconfigured');
-    expect(DatasetMetadataStatus.parse({
+    const approved = DatasetMetadataStatus.parse({
       status: 'approved', title: 'Confirmed scientific title',
+      metadata: { title: 'Confirmed scientific title', creators: [{ surname: 'Example' }] },
       revision_sha256: sha, confirmed_by: 'curator', confirmed_at: '2026-11-10T12:00:00Z'
-    }).status).toBe('approved');
+    });
+    expect(approved.status === 'approved' && approved.metadata.creators?.[0].surname).toBe('Example');
   });
   it('rejects malformed staged SHA and missing approving user', () => {
     expect(StagedDatasetMetadata.safeParse({
