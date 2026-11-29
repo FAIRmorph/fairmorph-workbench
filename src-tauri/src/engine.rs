@@ -275,7 +275,7 @@ fn project_imported_resources(project: &Path) -> Result<Value, String> {
         let manifest: Value = serde_json::from_slice(
             &fs::read(&manifest_path).map_err(|e| e.to_string())?
         ).map_err(|e| format!("Invalid import manifest: {e}"))?;
-        if manifest.get("schema_version").and_then(Value::as_str) != Some("fairmorph.poc.import/1") {
+        if manifest.get("schema_version").and_then(Value::as_str) != Some("fairmorph.import/1") {
             return Err("Unsupported import manifest schema".into());
         }
         let id = manifest.get("import_id").and_then(Value::as_str)
@@ -1284,7 +1284,7 @@ mod tests {
         let invalid = [
             "not json".to_string(),
             "[]".to_string(),
-            format!(r#"{{"schema_version":"fairmorph.pipeline/1","resources":{{"events":{{"format":"csv"}}}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
+            format!(r#"{{"schema_version":"fairmorph.unknown/1","resources":{{"events":{{"format":"csv"}}}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
             format!(r#"{{"schema_version":"fairmorph.rules/1","resources":{{}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
             format!(r#"{{"schema_version":"fairmorph.rules/1","resources":{{"events":{{"format":"json"}}}},"fields":[],"steps":[{step}],"outputs":["out"]}}"#),
             r#"{"schema_version":"fairmorph.rules/1","resources":{"events":{"format":"csv"}},"fields":[],"steps":[],"outputs":["out"]}"#.to_string(),
@@ -1353,7 +1353,7 @@ mod tests {
         std::fs::create_dir_all(object.parent().unwrap()).unwrap();
         std::fs::write(&object, b"species,total_count\\nSeal,0\\n").unwrap();
         let manifest = json!({
-            "schema_version": "fairmorph.poc.import/1",
+            "schema_version": "fairmorph.import/1",
             "import_id": id,
             "role": "counts",
             "original_name": "counts.csv",

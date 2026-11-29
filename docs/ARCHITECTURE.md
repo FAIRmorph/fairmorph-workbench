@@ -20,7 +20,7 @@ Tauri/Rust allowlisted commands
 FAIRmorph Engine (separate local Python package)
   |  immutable original object import and hashes; SQLite catalog;
   |  registered immutable rule file and metadata revisions;
-  |  confirmation checks; RUN/2 Parquet + manifests; RUN verification
+  |  confirmation checks; RUN Parquet + manifests; RUN verification
   v
 Local FAIRmorph project directory
 ```

@@ -1,4 +1,4 @@
-name: Workbench PoC CI
+name: Workbench CI
 
 on:
   pull_request:
