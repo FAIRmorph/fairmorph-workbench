@@ -35,8 +35,11 @@
         {/if}
       </header>
       {#if status?.status === 'defined' && item.definition}
-        <p class="note">{t.questions.current} · {t.result.answerRevision(shortRevision(status.revision))}</p>
-        <ul>{#each fieldAnswerLines(item.definition) as line}<li>{line}</li>{/each}</ul>
+        <div class="current">
+          <p class="current-title"><strong>{t.questions.current}</strong>
+            <span class="note">{t.result.answerRevision(shortRevision(status.revision))}</span></p>
+          <ul>{#each fieldAnswerLines(item.definition) as line}<li>{line}</li>{/each}</ul>
+        </div>
       {/if}
       {#if wb.openQuestion === item.key}
         <FieldQuestion field={item.key} />
@@ -56,4 +59,8 @@
   .state { font-size: .85rem; }
   .open { color: #9a3412; }
   .done { color: #166534; }
+  .current { border: 1px solid #d9e3d0; border-left: 4px solid #607850; background: #f7faf5; border-radius: 8px; padding: .75rem 1rem; margin: .75rem 0 1rem; }
+  .current-title { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0 0 .4rem; }
+  .current ul { margin: 0; padding-left: 1.2rem; }
+  .current li { margin: .2rem 0; }
 </style>

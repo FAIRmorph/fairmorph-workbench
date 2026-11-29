@@ -108,6 +108,7 @@ export const en = {
     facts: (cells: number, zero: number, empty: number, distinct: number) =>
       `${plural(cells, 'cell', 'cells')} · ${zero} with 0 · ${empty} empty · ${plural(distinct, 'distinct value', 'distinct values')}`,
     factsNote: 'Values as they are in the imported file.',
+    samples: (count: number) => `Sample values (${count})`,
     sample: 'Sample value',
     count: 'Count',
     description: 'What does the field hold – what is counted?',

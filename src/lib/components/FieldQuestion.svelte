@@ -73,38 +73,47 @@
 {#if facts}
   <div class="question">
     <div class="facts">
-      <p><strong>{t.questions.facts(facts.cells, facts.zero, facts.empty, facts.distinct_values)}</strong></p>
-      <p class="note">{t.questions.factsNote}</p>
+      <p><strong>{t.questions.facts(facts.cells, facts.zero, facts.empty, facts.distinct_values)}</strong>
+        <span class="note"> · {t.questions.factsNote}</span></p>
       {#if facts.samples.length}
-        <table class="samples">
-          <thead><tr><th>{t.questions.sample}</th><th>{t.questions.count}</th></tr></thead>
-          <tbody>
-            {#each facts.samples as sample (sample.value)}
-              <tr><td><code>{sample.value}</code></td><td>{sample.count}</td></tr>
-            {/each}
-          </tbody>
-        </table>
+        <details class="samples">
+          <summary>{t.questions.samples(facts.samples.length)}</summary>
+          <table>
+            <thead><tr><th>{t.questions.sample}</th><th>{t.questions.count}</th></tr></thead>
+            <tbody>
+              {#each facts.samples as sample (sample.value)}
+                <tr><td><code>{sample.value}</code></td><td>{sample.count}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        </details>
       {/if}
     </div>
 
     <div class="answers">
-      <label for="answer-description">{t.questions.description}<Required /></label>
-      <input id="answer-description" type="text" required bind:value={description} disabled={!!wb.busy} />
-      <label for="answer-unit">{t.questions.unit}</label>
-      <input id="answer-unit" type="text" bind:value={unit} disabled={!!wb.busy} />
-      <label for="answer-zero">{t.questions.zero}<Required /></label>
-      <select id="answer-zero" required bind:value={zero} disabled={!!wb.busy}>
-        <option value="">{t.questions.choose}</option>
-        {#each ZERO_OPTIONS as option (option)}<option value={option}>{t.zeroMeanings[option]}</option>{/each}
-      </select>
+      <div class="q">
+        <label for="answer-description">{t.questions.description}<Required /></label>
+        <input id="answer-description" type="text" required bind:value={description} disabled={!!wb.busy} />
+      </div>
+      <div class="q">
+        <label for="answer-unit">{t.questions.unit}</label>
+        <input id="answer-unit" type="text" bind:value={unit} disabled={!!wb.busy} />
+      </div>
+      <div class="q">
+        <label for="answer-zero">{t.questions.zero}<Required /></label>
+        <select id="answer-zero" required bind:value={zero} disabled={!!wb.busy}>
+          <option value="">{t.questions.choose}</option>
+          {#each ZERO_OPTIONS as option (option)}<option value={option}>{t.zeroMeanings[option]}</option>{/each}
+        </select>
+      </div>
       {#if facts.empty > 0}
-        <fieldset>
+        <fieldset class="q">
           <legend>{t.questions.empty}<Required /></legend>
           <label class="inline"><input type="radio" name="answer-empty" value={false} bind:group={emptyAsZero} disabled={!!wb.busy} />
             {t.questions.emptyMissing}</label>
           <label class="inline"><input type="radio" name="answer-empty" value={true} bind:group={emptyAsZero} disabled={!!wb.busy} />
             {t.questions.emptyZero}</label>
-          <label for="answer-empty">{t.questions.emptyWords}<Required /></label>
+          <label for="answer-empty" class="sub">{t.questions.emptyWords}<Required /></label>
           <input id="answer-empty" type="text" required bind:value={emptyMeaning} disabled={!!wb.busy} />
           {#if emptyAsZero}
             <p class="note">{t.questions.emptyZeroNote(facts.empty)}
@@ -112,46 +121,52 @@
           {/if}
         </fieldset>
       {/if}
-      <label for="answer-type">{t.questions.type}<Required /></label>
-      <select id="answer-type" required bind:value={type} disabled={!!wb.busy}>
-        <option value="">{t.questions.choose}</option>
-        {#each TYPE_OPTIONS as option (option)}<option value={option}>{t.types[option]}</option>{/each}
-      </select>
-      {#if numeric}
-        <div class="limits">
-          <label>{t.questions.minimum}<input type="text" inputmode="decimal" bind:value={minimum} disabled={!!wb.busy} /></label>
-          <label>{t.questions.maximum}<input type="text" inputmode="decimal" bind:value={maximum} disabled={!!wb.busy} /></label>
-        </div>
-      {/if}
-      <label for="answer-basis">{t.questions.basis}</label>
-      <input id="answer-basis" type="text" bind:value={basis} disabled={!!wb.busy} />
-      <p class="note">{t.questions.validity}</p>
-      {#if !wb.person.trim()}<PersonName id="question-person" />{/if}
-      <div class="actions">
-        <button class="primary" onclick={save} disabled={!ready || !!wb.busy}>
-          {wb.person.trim() ? t.questions.save(wb.person.trim()) : t.questions.saveNoPerson}</button>
-        <button onclick={() => (wb.openQuestion = '')} disabled={!!wb.busy}>{t.questions.cancel}</button>
+      <div class="q">
+        <label for="answer-type">{t.questions.type}<Required /></label>
+        <select id="answer-type" required bind:value={type} disabled={!!wb.busy}>
+          <option value="">{t.questions.choose}</option>
+          {#each TYPE_OPTIONS as option (option)}<option value={option}>{t.types[option]}</option>{/each}
+        </select>
+        {#if numeric}
+          <div class="limits">
+            <label>{t.questions.minimum}<input type="text" inputmode="decimal" bind:value={minimum} disabled={!!wb.busy} /></label>
+            <label>{t.questions.maximum}<input type="text" inputmode="decimal" bind:value={maximum} disabled={!!wb.busy} /></label>
+          </div>
+        {/if}
       </div>
+      <div class="q">
+        <label for="answer-basis">{t.questions.basis}</label>
+        <input id="answer-basis" type="text" bind:value={basis} disabled={!!wb.busy} />
+      </div>
+    </div>
+
+    <p class="note">{t.questions.validity}</p>
+    {#if !wb.person.trim()}<PersonName id="question-person" />{/if}
+    <div class="actions">
+      <button class="primary" onclick={save} disabled={!ready || !!wb.busy}>
+        {wb.person.trim() ? t.questions.save(wb.person.trim()) : t.questions.saveNoPerson}</button>
+      <button onclick={() => (wb.openQuestion = '')} disabled={!!wb.busy}>{t.questions.cancel}</button>
     </div>
   </div>
 {/if}
 
 <style>
-  .question { display: grid; grid-template-columns: minmax(12rem, 16rem) 1fr; gap: 1.5rem; margin-top: 1rem; border-top: 1px solid #e2e8f0; padding-top: 1rem; }
-  @media (max-width: 760px) { .question { grid-template-columns: 1fr; } }
-  .samples { font-size: .9rem; }
-  .limits { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-  .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
-  /* Each question stands apart: space above the question, its answer close below it. */
-  .answers > label, .answers fieldset, .limits { margin-top: 1.4rem; }
-  .answers > label:first-child { margin-top: 0; }
-  .answers label { color: var(--ink); margin-bottom: .3rem; }
-  .answers input[type='text'], .answers select { margin: 0; }
+  .question { margin-top: 1rem; border-top: 1px solid #e2e8f0; padding-top: 1rem; }
+  .facts p { margin: 0 0 .5rem; }
+  .samples { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .9rem; background: var(--canvas); }
+  .samples summary { cursor: pointer; font-weight: 600; }
+  .samples table { max-width: 26rem; margin-top: .5rem; font-size: .9rem; }
+  /* One question per block, separated by a line; the answer sits close below its question. */
+  .answers { margin-top: 1.25rem; }
+  .q { padding: 1.25rem 0; border: none; border-top: 1px solid #e2e8f0; border-radius: 0; margin: 0; }
+  .q:first-child { border-top: none; padding-top: .25rem; }
+  .q > label, .q > legend { display: block; color: var(--ink); font-weight: 600; margin-bottom: .5rem; padding: 0; }
+  .q input[type='text'], .q select { margin: 0; }
+  .q label.inline { margin: .4rem 0 0; }
+  .q label.sub { margin-top: 1rem; }
+  .q .note { margin: .6rem 0 0; }
+  .limits { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
   .limits label { margin: 0; }
-  .limits input[type='text'] { margin-top: .3rem; }
-  .answers fieldset label { margin-top: .5rem; }
-  .answers fieldset label[for] { margin-top: 1rem; }
-  .answers fieldset .note { margin: .6rem 0 0; }
-  .answers > .note { margin-top: 1.2rem; }
-  .actions { margin-top: 1.2rem; }
+  .limits input[type='text'] { margin-top: .4rem; }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
 </style>
