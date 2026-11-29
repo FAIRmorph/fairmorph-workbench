@@ -500,6 +500,7 @@ pub async fn show_project_rules(
 #[tauri::command]
 pub async fn confirm_project_rules(
     app: AppHandle, project: String, rules_sha256: String, confirmed_by: String,
+    fields: Option<Vec<String>>,
 ) -> Result<Value, String> {
     let project = validate_project(&project)?;
     validate_revision_sha(&rules_sha256)?;
@@ -507,12 +508,160 @@ pub async fn confirm_project_rules(
     if confirmed_by.is_empty() {
         return Err("A confirming person is required".into());
     }
+    let fields = fields.unwrap_or_default();
+    for field in &fields {
+        split_field_key(field)?;
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let mut cmd = engine_command(&app)?;
         cmd.arg("confirm-rules").arg("--project").arg(&project)
             .arg("--rules-sha256").arg(&rules_sha256)
             .arg("--confirmed-by").arg(&confirmed_by);
+        // With named fields only those are confirmed; otherwise the rule file as a whole.
+        for field in &fields {
+            cmd.arg("--field").arg(field);
+        }
         execute_command(app, cmd)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Split a field key `<resource>/<column>`; the resource follows the rule file name rule.
+fn split_field_key(key: &str) -> Result<(&str, &str), String> {
+    let (resource, name) = key.split_once('/').ok_or("A field is named <resource>/<column>")?;
+    if resource.is_empty() || !resource.bytes().next().unwrap_or(b' ').is_ascii_alphabetic()
+        || !resource.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+        || name.is_empty() {
+        return Err("A field is named <resource>/<column>".into());
+    }
+    Ok((resource, name))
+}
+
+/// Facts about a field's source column (cells, empty cells, zeros, samples). Read-only;
+/// the Engine offers no suggested answer.
+#[tauri::command]
+pub async fn inspect_project_field(
+    app: AppHandle, project: String, rules_sha256: String, field: String,
+) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    validate_revision_sha(&rules_sha256)?;
+    split_field_key(&field)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = engine_command(&app)?;
+        cmd.arg("inspect-field").arg("--project").arg(&project)
+            .arg("--rules-sha256").arg(&rules_sha256).arg("--field").arg(&field);
+        execute_command(app, cmd)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// The person's answers about one field. Nothing here is prefilled by the Workbench.
+#[derive(serde::Deserialize)]
+pub struct FieldAnswer {
+    field: String,
+    field_type: String,
+    description: String,
+    counting_unit: Option<String>,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+    zero_meaning: String,
+    empty_meaning: Option<String>,
+    basis: Option<String>,
+}
+
+fn limit(value: f64, field_type: &str) -> Result<Value, String> {
+    if !value.is_finite() {
+        return Err("A limit must be a finite number".into());
+    }
+    if field_type == "integer" {
+        if value.fract() != 0.0 || value.abs() > 9.0e15 {
+            return Err("Limits of a whole-number field must be whole numbers".into());
+        }
+        return Ok(json!(value as i64));
+    }
+    Ok(json!(value))
+}
+
+/// Turn the answers into a Table Schema field definition with the `fairmorph` extension.
+fn field_definition(answer: &FieldAnswer) -> Result<Value, String> {
+    let (resource, name) = split_field_key(&answer.field)?;
+    let field_type = answer.field_type.as_str();
+    if !matches!(field_type, "integer" | "number" | "string" | "boolean" | "date") {
+        return Err("Choose a data type".into());
+    }
+    let description = answer.description.trim();
+    if description.is_empty() {
+        return Err("Describe what the field holds".into());
+    }
+    if !matches!(answer.zero_meaning.as_str(), "true_zero" | "absence" | "not_applicable" | "unknown" | "other") {
+        return Err("Choose what zero means".into());
+    }
+    let mut constraints = serde_json::Map::new();
+    if answer.minimum.is_some() || answer.maximum.is_some() {
+        if !matches!(field_type, "integer" | "number") {
+            return Err("Limits need a numeric data type".into());
+        }
+        if let (Some(min), Some(max)) = (answer.minimum, answer.maximum) {
+            if min > max {
+                return Err("The minimum is larger than the maximum".into());
+            }
+        }
+    }
+    if let Some(min) = answer.minimum {
+        constraints.insert("minimum".into(), limit(min, field_type)?);
+    }
+    if let Some(max) = answer.maximum {
+        constraints.insert("maximum".into(), limit(max, field_type)?);
+    }
+    let mut extension = serde_json::Map::new();
+    extension.insert("status".into(), json!("defined"));
+    if let Some(unit) = answer.counting_unit.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        extension.insert("counting_unit".into(), json!(unit));
+    }
+    extension.insert("zero_meaning".into(), json!(answer.zero_meaning));
+    let missing_values = match answer.empty_meaning.as_deref().map(str::trim) {
+        Some("") => return Err("Say what an empty cell means".into()),
+        Some(meaning) => {
+            extension.insert("missing_meanings".into(), json!({"": meaning}));
+            json!([""])
+        }
+        // Not declared missing: an empty cell is a value and is checked against the type.
+        None => json!([]),
+    };
+    if let Some(basis) = answer.basis.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+        extension.insert("basis".into(), json!(basis));
+    }
+    let mut definition = json!({
+        "resource": resource,
+        "name": name,
+        "type": field_type,
+        "description": description,
+        "missingValues": missing_values,
+        "fairmorph": extension,
+    });
+    if !constraints.is_empty() {
+        definition["constraints"] = Value::Object(constraints);
+    }
+    Ok(definition)
+}
+
+/// Record the answers as a new rule file revision through the Engine; nothing is confirmed.
+#[tauri::command]
+pub async fn answer_project_field(
+    app: AppHandle, project: String, rules_sha256: String, answer: FieldAnswer,
+) -> Result<Value, String> {
+    let project = validate_project(&project)?;
+    validate_revision_sha(&rules_sha256)?;
+    let definition = field_definition(&answer)?;
+    atomic_draft_write(&project, "field-answer.json", &definition)?;
+    let path = project.join("configurations/drafts/field-answer.json");
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = engine_command(&app)?;
+        cmd.arg("revise-field").arg("--project").arg(&project)
+            .arg("--rules-sha256").arg(&rules_sha256).arg("--definition").arg(&path);
+        let result = execute_command(app, cmd)?;
+        if result.get("parent_sha256").and_then(Value::as_str) != Some(rules_sha256.as_str()) {
+            return Err("Engine did not record the answer as a revision of this rule file".into());
+        }
+        Ok(result)
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -902,6 +1051,42 @@ mod tests {
             &std::fs::read(dir.join("configurations/drafts/rules.json")).unwrap()
         ).unwrap(), draft);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn field_answers_become_a_definition_without_added_values() {
+        use super::{field_definition, FieldAnswer};
+        let answer = |field_type: &str, minimum: Option<f64>, empty: Option<&str>| FieldAnswer {
+            field: "counts/pup_count".into(), field_type: field_type.into(),
+            description: " Pups counted ".into(), counting_unit: Some("individual".into()),
+            minimum, maximum: None, zero_meaning: "true_zero".into(),
+            empty_meaning: empty.map(str::to_owned), basis: None,
+        };
+        let definition = field_definition(&answer("integer", Some(0.0), Some("no count recorded"))).unwrap();
+        assert_eq!(definition, json!({
+            "resource": "counts", "name": "pup_count", "type": "integer",
+            "description": "Pups counted", "missingValues": [""],
+            "constraints": {"minimum": 0},
+            "fairmorph": {"status": "defined", "counting_unit": "individual",
+                "zero_meaning": "true_zero", "missing_meanings": {"": "no count recorded"}}
+        }));
+        let undeclared = field_definition(&answer("integer", None, None)).unwrap();
+        assert_eq!(undeclared["missingValues"], json!([]));
+        assert!(undeclared.get("constraints").is_none());
+        assert!(undeclared["fairmorph"].get("missing_meanings").is_none());
+        assert!(field_definition(&answer("integer", Some(0.5), None)).is_err());
+        assert!(field_definition(&answer("string", Some(0.0), None)).is_err());
+        assert!(field_definition(&answer("text", None, None)).is_err());
+        assert!(field_definition(&answer("integer", None, Some("  "))).is_err());
+        let mut bad = answer("integer", None, None);
+        bad.field = "pup_count".into();
+        assert!(field_definition(&bad).is_err());
+        let mut bounds = answer("number", Some(5.0), None);
+        bounds.maximum = Some(1.0);
+        assert!(field_definition(&bounds).is_err());
+        let mut zero = answer("integer", None, None);
+        zero.zero_meaning = "".into();
+        assert!(field_definition(&zero).is_err());
     }
 
     #[test]

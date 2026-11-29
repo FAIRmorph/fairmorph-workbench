@@ -22,7 +22,8 @@ The [v0.1.1 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releas
 | Confirm and run a rule file | Demonstrated | Bind a prepared rule file to imported files, see which field definitions and steps are confirmed, confirm them by name, run it and inspect the result tables and audit counts |
 | Check integrity | Demonstrated | Verify that sources and RUNs are unchanged |
 | Dataset title | Demonstrated | Edit, register and confirm a versioned title |
-| Guided questions about field meanings, units and missing values | Planned | Core of the funded development phase |
+| Answer the questions for one field | Demonstrated | For a field left open in a prepared rule file: the app shows how many cells hold `0`, how many are empty and sample values, offers no suggested answer, and records your answers (meaning, zero, empty cells, type, limits) as a new rule file revision that you confirm |
+| Guided questions about field meanings, units and missing values for any field | Planned | Core of the funded development phase |
 | Data Package, Darwin Core Archive and EML export from the app | Planned | Available in the Engine as a prototype |
 
 ## Privacy and network

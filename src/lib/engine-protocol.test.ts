@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, engineErrorCode, ProjectVerification, ExistingProjectResources, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
+import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, engineErrorCode, FieldFacts, RevisedField, ProjectVerification, ExistingProjectResources, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
 
 describe('Engine RUN/2 boundary', () => {
   it('accepts Engine handshake and run support', () => {
@@ -139,6 +139,23 @@ describe('rule file setup protocol', () => {
     expect(status.approval.rule_set.confirmation?.confirmed_by).toBe('A. Researcher');
     expect(status.approval.fields.map(f => f.status)).toEqual(['defined', 'unresolved']);
     expect(RulesStatus.safeParse({...status, rules: {schema_version: 'fairmorph.pipeline/1'}}).success).toBe(false);
+  });
+  it('reads field facts and a recorded answer, without any suggested answer', () => {
+    const facts = FieldFacts.parse({
+      rules_sha256: sha, field: 'counts/pup_count', source_object: 'f'.repeat(64),
+      cells: 2144, empty: 200, zero: 1598, distinct_values: 30,
+      samples: [{value: '0', count: 1598}], definition: {fairmorph: {status: 'unresolved'}, type: 'string'},
+      revision: 'a'.repeat(64), confirmation: null
+    });
+    expect(facts.empty).toBe(200);
+    expect(FieldFacts.safeParse({...facts, field: 'pup_count'}).success).toBe(false);
+    expect(FieldFacts.safeParse({...facts, zero: -1}).success).toBe(false);
+    const revised = RevisedField.parse({
+      rules_sha256: 'c'.repeat(64), parent_sha256: sha,
+      field: {key: 'counts/pup_count', revision: 'd'.repeat(64), status: 'defined', confirmation: null}
+    });
+    expect(revised.parent_sha256).toBe(sha);
+    expect(RevisedField.safeParse({...revised, parent_sha256: 'x'}).success).toBe(false);
   });
   it('recognises the approval_required error code from the bridge', () => {
     expect(engineErrorCode('approval_required: Approval required: rule set')).toBe('approval_required');

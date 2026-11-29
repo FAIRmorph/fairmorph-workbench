@@ -18,6 +18,8 @@ pub fn run() {
             engine::register_project_rules,
             engine::show_project_rules,
             engine::confirm_project_rules,
+            engine::inspect_project_field,
+            engine::answer_project_field,
             engine::select_registered_rules,
             engine::run_project,
             engine::verify_project,

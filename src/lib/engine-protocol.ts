@@ -141,6 +141,34 @@ export const RulesStatus = z.object({
 });
 export type RulesApprovalInfo = z.infer<typeof RulesApproval>;
 
+/** Engine facts about a field's source column (inspect-field); no suggested answer. */
+export const FieldFacts = z.object({
+  rules_sha256: Sha256,
+  field: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*\/.+$/),
+  source_object: Sha256,
+  cells: z.number().int().nonnegative(),
+  empty: z.number().int().nonnegative(),
+  zero: z.number().int().nonnegative(),
+  distinct_values: z.number().int().nonnegative(),
+  samples: z.array(z.object({ value: z.string(), count: z.number().int().positive() })),
+  definition: z.object({ fairmorph: z.object({ status: z.enum(['defined', 'unresolved']) }).passthrough() })
+    .passthrough().nullable(),
+  revision: Sha256.nullable(),
+  confirmation: Confirmation
+});
+export type FieldFactsInfo = z.infer<typeof FieldFacts>;
+/** A recorded answer: a new rule file revision naming its parent (revise-field). */
+export const RevisedField = z.object({
+  rules_sha256: Sha256,
+  parent_sha256: Sha256,
+  field: z.object({
+    key: z.string().min(1),
+    revision: Sha256,
+    status: z.enum(['defined', 'unresolved']),
+    confirmation: Confirmation
+  })
+});
+
 /** Engine error code prefixed by the Workbench bridge, e.g. "approval_required: …". */
 export function engineErrorCode(message: string): string | null {
   const match = /^(?:Error: )?([a-z_]+): /.exec(message);

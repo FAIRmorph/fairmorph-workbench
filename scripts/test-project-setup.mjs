@@ -139,6 +139,36 @@ try {
   assert.equal(byKey['events/date'].confirmation.confirmed_by, 'Synthetic Tester');
   assert.equal(byKey['counts/count'].confirmation, null);
 
+  // Questions about the open field: facts only, then the answer as a new revision.
+  const facts = cli('inspect-field', [
+    '--project', project, '--rules-sha256', registered.rules_sha256, '--field', 'counts/count'
+  ]);
+  assert.deepEqual([facts.cells, facts.empty, facts.zero], [2, 0, 1]);
+  assert.equal(facts.definition.fairmorph.status, 'unresolved');
+  const answer = {
+    resource: 'counts', name: 'count', type: 'integer', description: 'Animals counted',
+    constraints: { minimum: 0 }, missingValues: [],
+    fairmorph: { status: 'defined', counting_unit: 'individual', zero_meaning: 'true_zero' }
+  };
+  const answerPath = join(project, 'configurations', 'drafts', 'field-answer.json');
+  writeFileSync(answerPath, JSON.stringify(answer, null, 2) + '\n');
+  const revised = cli('revise-field', [
+    '--project', project, '--rules-sha256', registered.rules_sha256, '--definition', answerPath
+  ]);
+  assert.equal(revised.parent_sha256, registered.rules_sha256);
+  assert.notEqual(revised.rules_sha256, registered.rules_sha256);
+  assert.equal(revised.field.confirmation, null);
+  assert.equal(revised.rule_set.confirmation.confirmed_by, 'Synthetic Tester');
+  const fieldConfirmed = cli('confirm-rules', [
+    '--project', project, '--rules-sha256', revised.rules_sha256,
+    '--confirmed-by', 'Synthetic Tester', '--field', 'counts/count'
+  ]);
+  assert.equal(fieldConfirmed.fields.find(field => field.key === 'counts/count')
+    .confirmation.confirmed_by, 'Synthetic Tester');
+  assert.deepEqual(JSON.parse(readFileSync(join(
+    project, 'configurations', 'rules', registered.rules_sha256 + '.json'
+  ))), pinned, 'The earlier rule file revision must stay unchanged');
+
   assert.deepEqual(JSON.parse(readFileSync(join(project, 'project.json'))).run_ids, []);
   assert.deepEqual(readdirSync(join(project, 'runs')), []);
   assert.deepEqual(readFileSync(events), sourceBytes.get(events));
@@ -153,7 +183,7 @@ try {
     'verify-project must not change the project descriptor');
   assert.deepEqual(readdirSync(join(project, 'runs')), [],
     'verify-project must not trigger a RUN');
-  console.log('Project setup integration PASS: init/import/dedupe/register/show/select/approval_required/confirm/verify; no RUN or source modification');
+  console.log('Project setup integration PASS: init/import/dedupe/register/show/select/approval_required/confirm/inspect/revise/verify; no RUN or source modification');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
