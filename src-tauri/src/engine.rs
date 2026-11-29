@@ -71,7 +71,7 @@ fn validate_project(project: &str) -> Result<PathBuf, String> {
     if descriptor.is_symlink() || !descriptor.is_file() {
         return Err("The selected directory has no regular project.json".into());
     }
-    path.canonicalize().map_err(|e| format!("Project path error: {e}"))
+    dunce::canonicalize(&path).map_err(|e| format!("Project path error: {e}"))
 }
 
 fn engine_command(app: &AppHandle) -> Result<Command, String> {
@@ -199,7 +199,7 @@ fn new_project_target(target: &str, name: &str) -> Result<PathBuf, String> {
     if !parent.is_dir() || parent.is_symlink() {
         return Err("Parent directory must exist and not be a symlink".into());
     }
-    let parent = parent.canonicalize().map_err(|e| e.to_string())?;
+    let parent = dunce::canonicalize(parent).map_err(|e| e.to_string())?;
     let file_name = path.file_name().ok_or("Missing project directory name")?;
     Ok(parent.join(file_name))
 }
@@ -209,7 +209,7 @@ fn import_source_path(source: &str) -> Result<PathBuf, String> {
     if !path.is_absolute() || !path.is_file() || path.is_symlink() {
         return Err("Source must be an existing regular file at an absolute path".into());
     }
-    path.canonicalize().map_err(|e| e.to_string())
+    dunce::canonicalize(&path).map_err(|e| e.to_string())
 }
 
 /// A rule file input name: a letter, then letters, digits, `_` or `-`.
@@ -538,7 +538,7 @@ fn example_file(example: &Path, name: &str) -> Result<PathBuf, String> {
     if path.is_symlink() || !path.is_file() {
         return Err(format!("Example file missing: {name}"));
     }
-    path.canonicalize().map_err(|e| e.to_string())
+    dunce::canonicalize(&path).map_err(|e| e.to_string())
 }
 
 /// Read one example folder: its title, the rule file with its inputs, one original per
@@ -1206,7 +1206,7 @@ mod tests {
     fn validates_new_project_location_and_role() {
         let root = std::env::temp_dir();
         let target = root.join(format!("fairmorph-proposed-{}-unused", std::process::id()));
-        let expected = root.canonicalize().unwrap().join(target.file_name().unwrap());
+        let expected = dunce::canonicalize(&root).unwrap().join(target.file_name().unwrap());
         assert_eq!(new_project_target(target.to_str().unwrap(), "Survey").unwrap(), expected);
         assert!(new_project_target("", "Survey").is_err());
         assert!(new_project_target(root.to_str().unwrap(), "Survey").is_err());
@@ -1218,6 +1218,16 @@ mod tests {
             assert!(resource_role(invalid).is_err(), "{invalid}");
         }
         assert!(import_source_path(target.to_str().unwrap()).is_err());
+    }
+
+    #[test]
+    fn paths_passed_to_the_engine_have_no_extended_length_prefix() {
+        // On Windows `canonicalize` returns `\\?\C:\…`; the Engine and the person get `C:\…`.
+        let root = std::env::temp_dir();
+        let target = root.join(format!("fairmorph-plain-{}-unused", std::process::id()));
+        let project = new_project_target(target.to_str().unwrap(), "Survey").unwrap();
+        assert!(!project.to_string_lossy().starts_with(r"\\?\"), "{}", project.display());
+        assert!(project.is_absolute());
     }
 
 
@@ -1412,7 +1422,7 @@ mod tests {
         std::fs::write(&descriptor, b"{}").unwrap();
         assert_eq!(
             validate_project(dir.to_str().unwrap()).unwrap(),
-            dir.canonicalize().unwrap()
+            dunce::canonicalize(&dir).unwrap()
         );
         std::fs::remove_file(&descriptor).unwrap();
         std::fs::create_dir(&descriptor).unwrap();
@@ -1439,7 +1449,7 @@ mod tests {
         let source = dir.join("raw.csv");
         std::fs::write(&source, b"id,count\\n1,0\\n").unwrap();
         let saved = std::fs::read(&source).unwrap();
-        assert_eq!(import_source_path(source.to_str().unwrap()).unwrap(), source.canonicalize().unwrap());
+        assert_eq!(import_source_path(source.to_str().unwrap()).unwrap(), dunce::canonicalize(&source).unwrap());
         assert!(new_project_target(dir.to_str().unwrap(), "Existing").is_err());
         assert_eq!(std::fs::read(&source).unwrap(), saved);
         #[cfg(unix)]
