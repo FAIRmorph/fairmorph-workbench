@@ -920,8 +920,8 @@
               <label for="answer-zero">Was bedeutet <code>0</code>?</label>
               <select id="answer-zero" bind:value={answerZero} disabled={rulesBusy}>
                 <option value="">Bitte wählen</option>
-                <option value="true_zero">Gezählt, keine gefunden</option>
-                <option value="absence">Abwesenheit festgestellt</option>
+                <option value="measured_value">Messwert wie jeder andere – keine Aussage über Vorkommen (z. B. 0 mm Regen)</option>
+                <option value="absence">Gezählt, keine gefunden – im untersuchten Bereich nicht festgestellt</option>
                 <option value="not_applicable">Trifft nicht zu</option>
                 <option value="unknown">Unbekannt</option>
                 <option value="other">Andere Bedeutung</option>

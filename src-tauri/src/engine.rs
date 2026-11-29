@@ -591,7 +591,7 @@ fn field_definition(answer: &FieldAnswer) -> Result<Value, String> {
     if description.is_empty() {
         return Err("Describe what the field holds".into());
     }
-    if !matches!(answer.zero_meaning.as_str(), "true_zero" | "absence" | "not_applicable" | "unknown" | "other") {
+    if !matches!(answer.zero_meaning.as_str(), "measured_value" | "absence" | "not_applicable" | "unknown" | "other") {
         return Err("Choose what zero means".into());
     }
     let mut constraints = serde_json::Map::new();
@@ -1203,7 +1203,7 @@ mod tests {
         let answer = |field_type: &str, minimum: Option<f64>, empty: Option<&str>| FieldAnswer {
             field: "counts/pup_count".into(), field_type: field_type.into(),
             description: " Pups counted ".into(), counting_unit: Some("individual".into()),
-            minimum, maximum: None, zero_meaning: "true_zero".into(),
+            minimum, maximum: None, zero_meaning: "absence".into(),
             empty_meaning: empty.map(str::to_owned), basis: None,
         };
         let definition = field_definition(&answer("integer", Some(0.0), Some("no count recorded"))).unwrap();
@@ -1212,7 +1212,7 @@ mod tests {
             "description": "Pups counted", "missingValues": [""],
             "constraints": {"minimum": 0},
             "fairmorph": {"status": "defined", "counting_unit": "individual",
-                "zero_meaning": "true_zero", "missing_meanings": {"": "no count recorded"}}
+                "zero_meaning": "absence", "missing_meanings": {"": "no count recorded"}}
         }));
         let undeclared = field_definition(&answer("integer", None, None)).unwrap();
         assert_eq!(undeclared["missingValues"], json!([]));
