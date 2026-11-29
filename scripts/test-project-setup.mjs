@@ -148,7 +148,7 @@ try {
   const answer = {
     resource: 'counts', name: 'count', type: 'integer', description: 'Animals counted',
     constraints: { minimum: 0 }, missingValues: [],
-    fairmorph: { status: 'defined', counting_unit: 'individual', zero_meaning: 'true_zero' }
+    fairmorph: { status: 'defined', counting_unit: 'individual', zero_meaning: 'absence' }
   };
   const answerPath = join(project, 'configurations', 'drafts', 'field-answer.json');
   writeFileSync(answerPath, JSON.stringify(answer, null, 2) + '\n');

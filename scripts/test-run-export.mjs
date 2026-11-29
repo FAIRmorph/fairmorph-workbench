@@ -43,7 +43,7 @@ try {
     fields: [{
       resource: 'counts', name: 'count', type: 'integer', description: 'Synthetic count',
       constraints: { minimum: 0, maximum: 100 }, missingValues: [''],
-      fairmorph: { status: 'defined', counting_unit: 'individual', zero_meaning: 'true_zero',
+      fairmorph: { status: 'defined', counting_unit: 'individual', zero_meaning: 'absence',
         missing_meanings: { '': 'not counted' } }
     }],
     steps: [{
