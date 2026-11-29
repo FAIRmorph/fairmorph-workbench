@@ -23,8 +23,8 @@ export const RunResult = z.object({
   })
 });
 export const HandshakeResult = z.object({
-  protocol_version: z.literal('fairmorph.poc.ndjson/1'),
-  run_schema_version: z.literal('fairmorph.poc.run/2'),
+  protocol_version: z.literal('fairmorph.ndjson/1'),
+  run_schema_version: z.literal('fairmorph.run/1'),
   engine_version: z.string().min(1),
   commands: z.array(z.string())
 });

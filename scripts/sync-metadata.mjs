@@ -4,7 +4,7 @@ import path from 'node:path';
 const root = process.cwd();
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'));
 
-// Stammdaten & Identifikatoren
+// Product data and identifiers
 const version = pkg.version;
 const productName = pkg.productName || 'FAIRmorph Workbench';
 const identifier = pkg.identifier || 'org.fairmorph.workbench';
@@ -15,7 +15,7 @@ const license = pkg.license || 'Apache-2.0';
 const copyrightHolder = pkg.copyright || 'Titus Keuler';
 const keywords = Array.isArray(pkg.keywords) ? pkg.keywords : [];
 
-// Autoren-Normalisierung
+// Normalise the author
 let authorName = 'FAIRmorph Team';
 let authorEmail = '';
 let authorUrl = '';
@@ -42,7 +42,7 @@ const repoUrl = rawRepo.replace(/\.git$/, '');
 const currentYear = new Date().getFullYear();
 const todayIso = new Date().toISOString().split('T')[0];
 
-console.log(`🔄 Synchronisiere Metadaten (${productName} v${version})...`);
+console.log(`Synchronising metadata (${productName} v${version})...`);
 
 // 1. src-tauri/tauri.conf.json
 const tauriPath = path.join(root, 'src-tauri/tauri.conf.json');
@@ -93,7 +93,7 @@ if (fs.existsSync(cargoPath)) {
     }
   }
 
-  // Keywords in Cargo.toml synchronisieren
+  // Copy the keywords into Cargo.toml
   if (keywords.length > 0) {
     const formattedKeywords = JSON.stringify(keywords);
     cargo = cargo.replace(/^keywords\s*=\s*\[[^\]]*\]/m, `keywords = ${formattedKeywords}`);
@@ -117,13 +117,13 @@ if (fs.existsSync(cffPath)) {
   if (homepage) cff = cff.replace(/^url:\s*.+$/m, `url: "${homepage}"`);
   if (repoUrl) cff = cff.replace(/^repository-code:\s*.+$/m, `repository-code: "${repoUrl}"`);
 
-  // Authors-Block dynamisch aufbauen & sauber einrücken
+  // Build the authors block with consistent indentation
   const authorLines = ['authors:', `  - name: "${authorName}"`];
   if (authorEmail) authorLines.push(`    email: "${authorEmail}"`);
   if (authorUrl || homepage) authorLines.push(`    website: "${authorUrl || homepage}"`);
   const authorsYaml = authorLines.join('\n');
 
-  // Ersetzt den gesamten bisherigen authors-Block bis zum nächsten Root-Key
+  // Replace the whole previous authors block up to the next root key
   if (/^authors:/m.test(cff)) {
     cff = cff.replace(/^authors:(?:\r?\n(?![a-zA-Z0-9_#-]+:).*)*\r?\n?/m, `${authorsYaml}\n`);
   } else {
@@ -139,7 +139,7 @@ const codemetaPath = path.join(root, 'codemeta.json');
 if (fs.existsSync(codemetaPath)) {
   const codemeta = JSON.parse(fs.readFileSync(codemetaPath, 'utf-8'));
 
-  // Identifikation & Version
+  // Identification and version
   codemeta.identifier = identifier;
   codemeta.name = productName;
   codemeta.version = version;
@@ -159,7 +159,7 @@ if (fs.existsSync(codemetaPath)) {
     codemeta.keywords = keywords;
   }
 
-  // Autor (Organisation oder Person)
+  // Author (organisation or person)
   if (Array.isArray(codemeta.author) && codemeta.author.length > 0) {
     codemeta.author[0].name = authorName;
     if (authorEmail) codemeta.author[0].email = authorEmail;
@@ -170,4 +170,4 @@ if (fs.existsSync(codemetaPath)) {
   console.log('  ✓ codemeta.json');
 }
 
-console.log('✨ Alle Metadaten synchronisiert.');
+console.log('All metadata synchronised.');

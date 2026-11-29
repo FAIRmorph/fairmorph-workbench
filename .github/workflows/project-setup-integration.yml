@@ -1,4 +1,4 @@
-name: PoC project setup CLI integration
+name: Engine CLI integration
 
 on:
   pull_request:

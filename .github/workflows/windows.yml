@@ -1,4 +1,4 @@
-name: P0.6 Workbench Windows checks
+name: Workbench Windows checks
 
 on:
   pull_request:

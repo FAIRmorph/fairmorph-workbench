@@ -112,7 +112,7 @@ jobs:
           else
             bin="src-tauri/engine/fairmorph-engine"
           fi
-          "$bin" poc --records 2 > engine-smoke.ndjson
+          "$bin" handshake > engine-smoke.ndjson
           python -c "import json; assert any(json.loads(line).get('event') == 'result' for line in open('engine-smoke.ndjson'))"
           cmp ENGINE_REVISION src-tauri/engine/ENGINE_REVISION
 
@@ -140,7 +140,7 @@ jobs:
           $engine = Join-Path $verify 'engine/fairmorph-engine.exe'
           if (-not (Test-Path $engine)) { throw 'Engine executable missing from portable ZIP' }
           if (-not (Test-Path (Join-Path $verify 'examples/cs-phoc/example.json'))) { throw 'Example missing from portable ZIP' }
-          & $engine poc --records 2 | Out-Null
+          & $engine handshake | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'Portable engine smoke test failed' }
 
       - name: Upload Build Artifacts

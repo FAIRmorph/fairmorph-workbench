@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ApprovedDatasetMetadata, DatasetMetadataStatus, CreatedProject, ImportedResource, RulesTemplate, SavedRulesDraft, RegisteredRules, SelectedRules, RulesStatus, engineErrorCode, FieldFacts, RevisedField, OpenedProject, EngineEvent, HandshakeResult, ProgressEvent, RunResult, StagedDatasetMetadata, parseEngineEvent } from './engine-protocol';
 
-describe('Engine RUN/2 boundary', () => {
+describe('Engine protocol boundary', () => {
   it('accepts Engine handshake and run support', () => {
     expect(HandshakeResult.parse({
-      protocol_version: 'fairmorph.poc.ndjson/1',
-      run_schema_version: 'fairmorph.poc.run/2',
+      protocol_version: 'fairmorph.ndjson/1',
+      run_schema_version: 'fairmorph.run/1',
       engine_version: '0.1.0',
       commands: ['run']
     }).commands).toContain('run');
@@ -13,8 +13,8 @@ describe('Engine RUN/2 boundary', () => {
 
   it('rejects an incompatible run contract', () => {
     expect(() => HandshakeResult.parse({
-      protocol_version: 'fairmorph.poc.ndjson/1',
-      run_schema_version: 'fairmorph.poc.run/1',
+      protocol_version: 'fairmorph.ndjson/1',
+      run_schema_version: 'fairmorph.run/0',
       engine_version: '0.1.0',
       commands: ['run']
     })).toThrow();
@@ -140,7 +140,7 @@ describe('rule file setup protocol', () => {
     });
     expect(status.approval.rule_set.confirmation?.confirmed_by).toBe('A. Researcher');
     expect(status.approval.fields.map(f => f.status)).toEqual(['defined', 'unresolved']);
-    expect(RulesStatus.safeParse({...status, rules: {schema_version: 'fairmorph.pipeline/1'}}).success).toBe(false);
+    expect(RulesStatus.safeParse({...status, rules: {schema_version: 'fairmorph.unknown/1'}}).success).toBe(false);
     expect(status.rules.parent_sha256).toBe('b'.repeat(64));
   });
   it('reads field facts and a recorded answer, without any suggested answer', () => {
