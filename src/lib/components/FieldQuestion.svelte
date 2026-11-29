@@ -142,4 +142,16 @@
   .samples { font-size: .9rem; }
   .limits { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
   .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+  /* Each question stands apart: space above the question, its answer close below it. */
+  .answers > label, .answers fieldset, .limits { margin-top: 1.4rem; }
+  .answers > label:first-child { margin-top: 0; }
+  .answers label { color: var(--ink); margin-bottom: .3rem; }
+  .answers input[type='text'], .answers select { margin: 0; }
+  .limits label { margin: 0; }
+  .limits input[type='text'] { margin-top: .3rem; }
+  .answers fieldset label { margin-top: .5rem; }
+  .answers fieldset label[for] { margin-top: 1rem; }
+  .answers fieldset .note { margin: .6rem 0 0; }
+  .answers > .note { margin-top: 1.2rem; }
+  .actions { margin-top: 1.2rem; }
 </style>
