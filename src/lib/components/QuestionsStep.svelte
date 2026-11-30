@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { when } from '$lib/format';
-  import { t } from '$lib/i18n';
-  import { fieldAnswerLines, fieldKey } from '$lib/rule-file';
-  import { shortRevision } from '$lib/run-report';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import { when } from '#lib/format.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { fieldAnswerLines, fieldKey } from '#lib/rule-file.ts';
+  import { shortRevision } from '#lib/run-report.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
   import Badge from './Badge.svelte';
   import StepFooter from './StepFooter.svelte';
   import FieldQuestion from './FieldQuestion.svelte';

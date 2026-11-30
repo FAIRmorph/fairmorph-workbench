@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { PersonInfo } from '$lib/engine-protocol';
-  import { when } from '$lib/format';
-  import { t } from '$lib/i18n';
-  import { derivedTermStatements } from '$lib/run-report';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import type { PersonInfo } from '#lib/engine-protocol.ts';
+  import { when } from '#lib/format.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { derivedTermStatements } from '#lib/run-report.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
   import Badge from './Badge.svelte';
   import StepFooter from './StepFooter.svelte';
   import PersonName from './PersonName.svelte';

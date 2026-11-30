@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { ExampleProjectInfo, RulesTemplateInfo } from '$lib/engine-protocol';
-  import { t } from '$lib/i18n';
-  import { canCreateProject, projectTarget, sourceFileName } from '$lib/project-setup';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import type { ExampleProjectInfo, RulesTemplateInfo } from '#lib/engine-protocol.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { canCreateProject, projectTarget, sourceFileName } from '#lib/project-setup.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
   import Badge from './Badge.svelte';
   import PersonName from './PersonName.svelte';
   import Required from './Required.svelte';

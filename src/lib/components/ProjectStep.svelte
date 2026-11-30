@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { shortRevision } from '$lib/run-report';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import { t } from '#lib/i18n/index.ts';
+  import { shortRevision } from '#lib/run-report.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
   import Badge from './Badge.svelte';
   import StepFooter from './StepFooter.svelte';
 

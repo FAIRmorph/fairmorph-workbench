@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
   import Required from './Required.svelte';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
 
   let { id = 'person' }: { id?: string } = $props();
 </script>

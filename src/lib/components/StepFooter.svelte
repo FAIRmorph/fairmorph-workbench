@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { workbench as wb } from '$lib/workbench.svelte';
-  import { followingStep, type StepId } from '$lib/workflow';
+  import { t } from '#lib/i18n/index.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
+  import { followingStep, type StepId } from '#lib/workflow.ts';
 
   let { step }: { step: StepId } = $props();
   let next = $derived(followingStep(step));
