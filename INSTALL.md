@@ -70,7 +70,7 @@ pnpm tauri dev
 
 In Windows PowerShell: `$env:FAIRMORPH_ENGINE_PYTHON = 'C:\path\fairmorph-engine\.venv\Scripts\python.exe'`.
 
-Run checks with `pnpm test:frontend`, `pnpm test:rust` and—when the compatible Engine is configured—`node scripts/test-project-setup.mjs`, `node scripts/test-run-export.mjs` and `node scripts/test-example.mjs`. The tests do not replace a complete graphical or scientific end-to-end acceptance.
+Run checks with `pnpm test:frontend` (`pnpm test:coverage` adds the coverage report), `pnpm test:rust` and—when the compatible Engine is configured—`node scripts/test-project-setup.mjs`, `node scripts/test-run-export.mjs` and `node scripts/test-example.mjs`. The tests do not replace a complete graphical or scientific end-to-end acceptance.
 
 ## Build and test tools
 

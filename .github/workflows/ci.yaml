@@ -77,6 +77,19 @@ jobs:
       - name: Frontend checks
         run: |
           pnpm check
-          pnpm test:frontend
+          pnpm test:coverage
+      - name: Frontend coverage in the job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Workbench front-end test coverage"
+            echo
+            echo "Commit \`${{ github.event.pull_request.head.sha || github.sha }}\`. Every module and component counts, also those without tests; CI fails below the bounds in \`vitest.config.ts\`. Rust code and the Svelte components in the running app are not measured (specification 9.8)."
+            echo
+            echo '```'
+            cat coverage/coverage.txt 2>/dev/null || echo "No coverage report was written."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Rust tests (including engine subprocess)
         run: pnpm test:rust
