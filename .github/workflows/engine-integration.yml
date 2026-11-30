@@ -1,0 +1,71 @@
+name: Engine CLI integration
+
+# Drives the Engine command line as the Workbench does, against synthetic files and the
+# bundled example with both answers. Called by the Workbench CI with the pinned Engine,
+# and by the Engine on its pull requests with the Engine commit under review: there it
+# checks out the Workbench at main and shows early whether a pin update would pass.
+on:
+  workflow_call:
+    inputs:
+      engine-revision:
+        description: Engine commit to test; empty for the one in ENGINE_REVISION
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Engine CLI integration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FAIRmorph/fairmorph-workbench
+          # The Workbench's own runs test their commit; a call from the Engine tests main.
+          ref: ${{ github.repository == 'FAIRmorph/fairmorph-workbench' && github.ref || 'main' }}
+          persist-credentials: false
+      - name: Engine
+        id: engine
+        uses: ./.github/actions/setup-pinned-engine
+        with:
+          revision: ${{ inputs.engine-revision }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Read the example's source commit in Validations
+        id: example
+        run: echo "revision=$(node -p "require('./examples/cs-phoc/example.json').source.revision")" >> "$GITHUB_OUTPUT"
+      - name: Checkout Validations at the example's source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FAIRmorph/fairmorph-validations
+          ref: ${{ steps.example.outputs.revision }}
+          path: validations
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exercise the Engine CLI against synthetic source files
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: node scripts/test-project-setup.mjs
+      - name: Exercise RUN view and Darwin Core Archive export against synthetic source files
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: node scripts/test-run-export.mjs
+      - name: Bundled example equals the Validations example kit
+        run: node scripts/sync-example.mjs --check --validations validations
+      - name: Exercise the bundled example with both answers
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: node scripts/test-example.mjs
+      - name: Result in the job summary
+        if: always()
+        env:
+          ENGINE: ${{ steps.engine.outputs.revision }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          echo "## Engine CLI integration: $OUTCOME" >> "$GITHUB_STEP_SUMMARY"
+          echo "Workbench \`$(git rev-parse --short HEAD)\`, Engine \`$ENGINE\`." >> "$GITHUB_STEP_SUMMARY"
