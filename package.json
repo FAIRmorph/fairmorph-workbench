@@ -3,6 +3,9 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "description": "Local-first Svelte/Tauri proof-of-concept desktop app for FAIRmorph: a project from a prepared rule file, questions about open fields, confirmed decisions, verified RUNs with a value audit and a Darwin Core Archive with EML, all processed by the FAIRmorph Engine.",
   "author": {
     "name": "Titus Keuler",
@@ -42,8 +45,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@sveltejs/adapter-static": "^3.0.11",
-    "@sveltejs/kit": "^2.65.1",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
     "@tauri-apps/cli": "^2",
     "svelte": "^5.56.3",

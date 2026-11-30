@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { FieldFactsInfo } from '$lib/engine-protocol';
-  import { t } from '$lib/i18n';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import type { FieldFactsInfo } from '#lib/engine-protocol.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
   import PersonName from './PersonName.svelte';
   import Required from './Required.svelte';
 

@@ -2,18 +2,18 @@
   import '../app.css';
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
-  import { ProgressEvent } from '$lib/engine-protocol';
-  import { t } from '$lib/i18n';
-  import { workbench as wb } from '$lib/workbench.svelte';
-  import CompareStep from '$lib/components/CompareStep.svelte';
-  import DecisionsStep from '$lib/components/DecisionsStep.svelte';
-  import ExportStep from '$lib/components/ExportStep.svelte';
-  import ProjectStep from '$lib/components/ProjectStep.svelte';
-  import QuestionsStep from '$lib/components/QuestionsStep.svelte';
-  import ResultStep from '$lib/components/ResultStep.svelte';
-  import RunStep from '$lib/components/RunStep.svelte';
-  import Sidebar from '$lib/components/Sidebar.svelte';
-  import StartView from '$lib/components/StartView.svelte';
+  import { ProgressEvent } from '#lib/engine-protocol.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
+  import CompareStep from '#lib/components/CompareStep.svelte';
+  import DecisionsStep from '#lib/components/DecisionsStep.svelte';
+  import ExportStep from '#lib/components/ExportStep.svelte';
+  import ProjectStep from '#lib/components/ProjectStep.svelte';
+  import QuestionsStep from '#lib/components/QuestionsStep.svelte';
+  import ResultStep from '#lib/components/ResultStep.svelte';
+  import RunStep from '#lib/components/RunStep.svelte';
+  import Sidebar from '#lib/components/Sidebar.svelte';
+  import StartView from '#lib/components/StartView.svelte';
 
   onMount(() => {
     wb.checkEngine();

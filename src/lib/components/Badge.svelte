@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
+  import { t } from '#lib/i18n/index.ts';
 
   let { label }: { label: 'demonstrated' | 'prepared' | 'planned' | 'partial' } = $props();
   const hints = { demonstrated: t.labels.demonstratedHint, prepared: t.labels.preparedHint, planned: t.labels.plannedHint, partial: t.labels.partialHint };

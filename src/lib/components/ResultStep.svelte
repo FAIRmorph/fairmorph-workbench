@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { when } from '$lib/format';
-  import { t } from '$lib/i18n';
-  import { fieldStatements, shortRevision, unconfirmedFields } from '$lib/run-report';
-  import { workbench as wb } from '$lib/workbench.svelte';
+  import { when } from '#lib/format.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { fieldStatements, shortRevision, unconfirmedFields } from '#lib/run-report.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
   import AuditView from './AuditView.svelte';
   import Badge from './Badge.svelte';
   import StepFooter from './StepFooter.svelte';
