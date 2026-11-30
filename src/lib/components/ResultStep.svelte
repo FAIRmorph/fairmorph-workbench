@@ -21,6 +21,16 @@
     </div>
     <p class="verified" role="status">✓ {t.result.verified}</p>
     <p class="note">{t.result.rules(shortRevision(run.rules_sha256), shortRevision(run.approval.rule_set.revision))}{#if run.approval.rule_set.confirmation}, {t.result.confirmedBy(run.approval.rule_set.confirmation.confirmed_by, when(run.approval.rule_set.confirmation.confirmed_at))}{/if}</p>
+    <p class="note">{t.result.identity(run.run_id, run.engine_version)}</p>
+    <table class="sources">
+      <caption>{t.result.sources.caption}</caption>
+      <thead><tr><th>{t.result.sources.input}</th><th>{t.result.sources.original}</th><th>{t.result.sources.sha256}</th></tr></thead>
+      <tbody>
+        {#each run.sources as source (source.name)}
+          <tr><td><code>{source.name}</code></td><td>{source.original_names.join(', ') || '–'}</td><td><code class="sha">{source.sha256}</code></td></tr>
+        {/each}
+      </tbody>
+    </table>
     {#each statements as statement (statement.key)}
       <div class="statement">
         <p><strong><code>{statement.key}</code></strong> · {t.result.answerRevision(shortRevision(statement.revision))}{#if statement.confirmedBy && statement.confirmedAt}, {t.result.confirmedBy(statement.confirmedBy, when(statement.confirmedAt))}{/if}</p>
@@ -48,4 +58,6 @@
   .verified { color: #166534; font-weight: 600; }
   .statement { border-top: 1px solid #e2e8f0; padding-top: .25rem; }
   .totals { font-weight: 600; }
+  .sources caption { text-align: left; font-weight: 600; padding-bottom: .25rem; }
+  .sha { word-break: break-all; }
 </style>
