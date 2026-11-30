@@ -13,7 +13,7 @@ jobs:
     name: Release tag, version and software metadata
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: FAIRmorph/.github/actions/software-metadata@main
@@ -45,7 +45,7 @@ jobs:
 
     steps:
       - name: Checkout Workbench
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: fairmorph-workbench
@@ -56,7 +56,7 @@ jobs:
         run: echo "sha=$(tr -d '[:space:]' < fairmorph-workbench/ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
 
       - name: Checkout Engine
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: fairmorph/fairmorph-engine
@@ -186,7 +186,7 @@ jobs:
       attestations: write
     steps:
       - name: Checkout Engine pin
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: ENGINE_REVISION
