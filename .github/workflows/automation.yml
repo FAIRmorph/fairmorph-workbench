@@ -50,7 +50,19 @@ jobs:
       (github.event_name == 'repository_dispatch' && github.event.action == 'engine-updated') ||
       (github.event_name == 'workflow_dispatch' && inputs.update == 'engine')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+      - name: The commit must be on main of the Engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ github.event.client_payload.revision || inputs.revision }}
+        run: |
+          status="$(gh api "repos/FAIRmorph/fairmorph-engine/compare/main...$REVISION" --jq .status)"
+          case "$status" in
+            identical|behind) echo "$REVISION is on main of fairmorph-engine." ;;
+            *) echo "::error::$REVISION is not on main of fairmorph-engine ($status); nothing is pinned."; exit 1 ;;
+          esac
       - name: Token of the automation app
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -101,7 +113,19 @@ jobs:
       (github.event_name == 'repository_dispatch' && github.event.action == 'example-updated') ||
       (github.event_name == 'workflow_dispatch' && inputs.update == 'example')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
+      - name: The commit must be on main of Validations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ github.event.client_payload.revision || inputs.revision }}
+        run: |
+          status="$(gh api "repos/FAIRmorph/fairmorph-validations/compare/main...$REVISION" --jq .status)"
+          case "$status" in
+            identical|behind) echo "$REVISION is on main of fairmorph-validations." ;;
+            *) echo "::error::$REVISION is not on main of fairmorph-validations ($status); nothing is pinned."; exit 1 ;;
+          esac
       - name: Token of the automation app
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
