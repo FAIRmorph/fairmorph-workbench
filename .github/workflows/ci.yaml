@@ -1,13 +1,21 @@
 name: Workbench CI
 
+# Every check of the Workbench, on every pull request and every push to main: front-end
+# and Rust tests on Linux and Windows, the Engine command line driven as the Workbench
+# drives it, and the bundled Engine run through the example with both answers. All jobs
+# use the Engine commit named in ENGINE_REVISION.
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
+# Pull requests: a newer push replaces the running check. Pushes to main: one run per
+# commit, never cancelled, so every commit on main carries its own result.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -26,24 +34,13 @@ jobs:
     name: PR checks (Linux)
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout workbench
+      - name: Checkout Workbench
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Read pinned Engine revision
-        id: engine-pin
-        shell: bash
-        run: echo "sha=$(tr -d '[:space:]' < ENGINE_REVISION)" >> "$GITHUB_OUTPUT"
-      - name: Checkout pinned Engine
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: FAIRmorph/fairmorph-engine
-          ref: ${{ steps.engine-pin.outputs.sha }}
-          path: fairmorph-engine
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
+      - name: Pinned Engine
+        id: engine
+        uses: ./.github/actions/setup-pinned-engine
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9
@@ -63,15 +60,10 @@ jobs:
         with:
           packages: libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
           version: 1.0
-      - name: Install the pinned Engine and the tools from their hashed locks
+      - name: Install the tools from their hashed lock and check it against the pinned Engine
         run: |
-          python -m pip install --require-hashes --only-binary=:all: -r ./fairmorph-engine/requirements/runtime.txt
-          python -m pip install --no-deps -e ./fairmorph-engine
           python -m pip install --require-hashes --only-binary=:all: -r requirements/tools.txt
-      - name: Check the tools lock against the pinned Engine
-        run: python scripts/lock_tools.py --check --engine ./fairmorph-engine
-      - name: Configure Python for Rust integration test
-        run: python -c "import os,sys;open(os.environ['GITHUB_ENV'],'a').write('FAIRMORPH_ENGINE_PYTHON='+sys.executable+'\n')"
+          python scripts/lock_tools.py --check --engine ./fairmorph-engine
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
       - name: Frontend checks
@@ -92,4 +84,132 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Rust tests (including engine subprocess)
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
         run: pnpm test:rust
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned Engine
+        id: engine
+        uses: ./.github/actions/setup-pinned-engine
+        with:
+          venv: 'true'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 9
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Install frontend
+        run: pnpm install --frozen-lockfile
+      - name: Check frontend and protocol tests
+        run: |
+          pnpm check
+          pnpm test:frontend
+      - name: Check Rust and Engine process integration
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  integration:
+    name: Engine CLI integration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned Engine
+        id: engine
+        uses: ./.github/actions/setup-pinned-engine
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Read the example's source commit in Validations
+        id: example
+        run: echo "revision=$(node -p "require('./examples/cs-phoc/example.json').source.revision")" >> "$GITHUB_OUTPUT"
+      - name: Checkout Validations at the example's source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FAIRmorph/fairmorph-validations
+          ref: ${{ steps.example.outputs.revision }}
+          path: validations
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exercise the Engine CLI against synthetic source files
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: node scripts/test-project-setup.mjs
+      - name: Exercise RUN view and Darwin Core Archive export against synthetic source files
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: node scripts/test-run-export.mjs
+      - name: Bundled example equals the Validations example kit
+        run: node scripts/sync-example.mjs --check --validations validations
+      - name: Exercise the bundled example with both answers
+        env:
+          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
+        run: node scripts/test-example.mjs
+
+  bundle:
+    name: Bundled Engine through the example (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout Workbench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned Engine
+        uses: ./.github/actions/setup-pinned-engine
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Install the packaging tools from their hashed lock
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/tools.txt
+          python scripts/lock_tools.py --check --engine ./fairmorph-engine
+      - name: Check the bundled example against its recorded checksums
+        run: node scripts/sync-example.mjs --check
+      - name: Bundle Engine (PyInstaller)
+        run: python scripts/bundle_engine.py
+      - name: Run the bundled Engine through the example with both answers
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            bin="src-tauri/engine/fairmorph-engine.exe"
+          else
+            bin="src-tauri/engine/fairmorph-engine"
+          fi
+          cmp ENGINE_REVISION src-tauri/engine/ENGINE_REVISION
+          FAIRMORPH_ENGINE_EXECUTABLE="$bin" node scripts/test-example.mjs
+
+  required:
+    # The one check the ruleset of main requires: it passes only when every job above passed.
+    name: required
+    if: always()
+    needs: [metadata, checks, windows, integration, bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || exit 1
+          done

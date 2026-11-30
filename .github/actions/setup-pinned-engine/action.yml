@@ -1,0 +1,62 @@
+name: Pinned FAIRmorph Engine
+description: >-
+  Check out the Engine commit named in ENGINE_REVISION and install it with its
+  dependencies from the Engine's hashed lock, only as published binary packages.
+  Run it after checking out the Workbench at the workspace root.
+inputs:
+  path:
+    description: Folder for the Engine checkout, relative to the workspace root
+    required: false
+    default: fairmorph-engine
+  python-version:
+    description: Python version (the lowest the Engine supports)
+    required: false
+    default: "3.11"
+  venv:
+    description: "'true' installs into a virtual environment in <path>/.venv instead of the set-up Python"
+    required: false
+    default: "false"
+outputs:
+  revision:
+    description: The pinned Engine commit
+    value: ${{ steps.pin.outputs.revision }}
+  python:
+    description: Path of the Python interpreter that has the Engine installed
+    value: ${{ steps.install.outputs.python }}
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned Engine revision
+      id: pin
+      shell: bash
+      run: echo "revision=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/ENGINE_REVISION")" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the pinned Engine
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        repository: FAIRmorph/fairmorph-engine
+        ref: ${{ steps.pin.outputs.revision }}
+        path: ${{ inputs.path }}
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install the Engine from its hashed lock
+      id: install
+      shell: bash
+      env:
+        ENGINE_PATH: ${{ inputs.path }}
+        USE_VENV: ${{ inputs.venv }}
+      run: |
+        python_bin=python
+        if [ "$USE_VENV" = "true" ]; then
+          python -m venv "$ENGINE_PATH/.venv"
+          if [ "$RUNNER_OS" = "Windows" ]; then python_bin="$ENGINE_PATH/.venv/Scripts/python.exe"; else python_bin="$ENGINE_PATH/.venv/bin/python"; fi
+        fi
+        "$python_bin" -m pip install --require-hashes --only-binary=:all: -r "$ENGINE_PATH/requirements/runtime.txt"
+        "$python_bin" -m pip install --no-deps -e "$ENGINE_PATH"
+        "$python_bin" -m fairmorph_engine.cli handshake
+        echo "python=$("$python_bin" -c 'import sys; print(sys.executable)')" >> "$GITHUB_OUTPUT"
