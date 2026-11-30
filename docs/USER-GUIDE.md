@@ -1,14 +1,12 @@
 # FAIRmorph Workbench — User Guide
 
-This guide is for people who want to **operate the currently implemented desktop proof of concept** without knowing its development history. Workbench controls a separately installed local FAIRmorph Engine. Scientific interpretation and data publication are **not** automated by the UI.
+This guide is for people who want to **operate the currently implemented desktop proof of concept** without knowing its development history. The Workbench controls a local FAIRmorph Engine, which the packages bundle. Scientific interpretation and data publication are **not** automated by the UI.
 
 **Coverage:** Create a project from the bundled example – the published CS-PHOC seal census data with a prepared rule file – or open one, answer the questions about one open field, approve the prepared decisions, run, read the result in plain words and the audit, describe the dataset and save a Darwin Core Archive with EML, then change the answer and compare both runs.
 
-## 1. Install and start
+## 1. Start
 
-To try the app, install a package from the [v0.2.0 pre-release](https://github.com/FAIRmorph/fairmorph-workbench/releases/tag/v0.2.0) as described in [installation](../INSTALL.md#install-a-pre-release-package); the Engine and the example are bundled.
-
-To run it from source, follow the [developer setup](../INSTALL.md#developer-setup-prerequisites): Node.js 22+, pnpm, Rust/Cargo, the Tauri 2 prerequisites and Python 3.11+ with the Engine at the commit named in `ENGINE_REVISION`, then `pnpm tauri dev` in the Workbench checkout. The **development** launcher resolves a sibling Engine interpreter (`../fairmorph-engine/.venv`) or `FAIRMORPH_ENGINE_PYTHON`. A **release build** looks for an Engine executable bundled in the Tauri `engine/` resources; completing a development run does **not** imply a distributable installer has been validated.
+Install the app as described in [installation](../INSTALL.md); the Engine and the example are bundled. The same page explains how to run it from source.
 
 The Workbench checks the Engine when it starts. The header shows the open project, the name you confirm with and the Engine version, or a message if the Engine cannot be started. A successful check confirms that the local Engine process can be launched; it does not confirm the scientific validity of any dataset.
 
