@@ -10,6 +10,17 @@ Download the package for your system from the [releases page](https://github.com
 - **Linux `.deb`:** `sudo apt install ./<file>.deb`
 - **Linux AppImage:** `chmod +x <file>.AppImage`, then start it.
 
+### Check a download
+
+Each release lists `SHA256SUMS` next to the packages, and GitHub records a build attestation for every package: it states that the file was built by this repository's release workflow from the tagged commit. In the folder with the downloaded files:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+gh attestation verify <file> --repo FAIRmorph/fairmorph-workbench
+```
+
+In Windows PowerShell, `Get-FileHash <file>` prints the SHA-256 to compare with the line in `SHA256SUMS`.
+
 ## Developer setup: prerequisites
 
 - **Node.js 22+**, [pnpm](https://pnpm.io/), **Rust/Cargo** and the [Tauri 2 platform prerequisites](https://v2.tauri.app/start/prerequisites/).
