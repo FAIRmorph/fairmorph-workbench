@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { RunViewInfo } from '$lib/engine-protocol';
-  import { t } from '$lib/i18n';
-  import { formatAuditValue, sourceLabel } from '$lib/run-report';
+  import type { RunViewInfo } from '#lib/engine-protocol.ts';
+  import { t } from '#lib/i18n/index.ts';
+  import { formatAuditValue, sourceLabel } from '#lib/run-report.ts';
 
   let { run }: { run: RunViewInfo } = $props();
   const TABS = ['byField', 'byStep', 'entries'] as const;

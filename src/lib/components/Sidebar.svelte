@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { t } from '$lib/i18n';
-  import { workbench as wb } from '$lib/workbench.svelte';
-  import { STEPS, STEP_LABELS } from '$lib/workflow';
+  import { t } from '#lib/i18n/index.ts';
+  import { workbench as wb } from '#lib/workbench.svelte.ts';
+  import { STEPS, STEP_LABELS } from '#lib/workflow.ts';
   import Badge from './Badge.svelte';
 </script>
 
