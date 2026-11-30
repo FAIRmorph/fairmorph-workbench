@@ -204,6 +204,13 @@ export const en = {
     verified: 'Run verified: the Engine recomputed it from the unchanged originals and the confirmed rule file; outputs, audit and confirmations match.',
     rules: (rules: string, ruleSet: string) => `Rule file ${rules} · rule set revision ${ruleSet}`,
     confirmedBy: (by: string, at: string) => `approved by ${by} on ${at}`,
+    identity: (runId: string, engineVersion: string) => `Run ${runId} · made with FAIRmorph Engine ${engineVersion}`,
+    sources: {
+      caption: 'Source data of this run',
+      input: 'Input',
+      original: 'Original file',
+      sha256: 'SHA-256 (checked when the run was verified)'
+    },
     answerRevision: (revision: string) => `answer revision ${revision}`,
     notApplied: (fields: string) => `Defined but not confirmed, therefore not applied: ${fields}`,
     stepCounts: (left: number, changed: number) =>

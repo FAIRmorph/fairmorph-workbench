@@ -24,7 +24,7 @@
 | Create or open a project | Demonstrated | From the bundled example or your own files; originals stay unchanged, existing folders are never overwritten |
 | Answer the questions for one field | Demonstrated | Meaning, zero, empty cells, type and limits, recorded as a confirmed rule file revision |
 | Approve and run a prepared rule file | Demonstrated | Approved as a whole by the named person |
-| Result, audit and integrity | Demonstrated | Counts per field and step, every affected value before and after; every RUN shown is verified |
+| Result, audit and integrity | Demonstrated | The RUN identifier, the Engine version that made it and the SHA-256 of every source file; counts per field and step, every affected value before and after; every RUN shown is verified |
 | Dataset metadata | Demonstrated | Title, creators, contact, abstract, language and licence, versioned and confirmed |
 | Change an answer and run again | Demonstrated | A new revision and a new RUN; earlier RUNs stay unchanged |
 | Darwin Core Archive with EML | Partial | Built by the Engine from the RUN and the confirmed answers; validated against the official schemas, not against a GBIF profile |
