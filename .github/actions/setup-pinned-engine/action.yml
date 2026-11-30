@@ -4,6 +4,10 @@ description: >-
   dependencies from the Engine's hashed lock, only as published binary packages.
   Run it after checking out the Workbench at the workspace root.
 inputs:
+  revision:
+    description: Engine commit to install instead of the one in ENGINE_REVISION (for the Engine's downstream check)
+    required: false
+    default: ""
   path:
     description: Folder for the Engine checkout, relative to the workspace root
     required: false
@@ -29,7 +33,14 @@ runs:
     - name: Read the pinned Engine revision
       id: pin
       shell: bash
-      run: echo "revision=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/ENGINE_REVISION")" >> "$GITHUB_OUTPUT"
+      env:
+        OVERRIDE: ${{ inputs.revision }}
+      run: |
+        if [ -n "$OVERRIDE" ]; then
+          echo "revision=$OVERRIDE" >> "$GITHUB_OUTPUT"
+        else
+          echo "revision=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/ENGINE_REVISION")" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Check out the pinned Engine
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

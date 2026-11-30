@@ -122,44 +122,8 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
   integration:
-    name: Engine CLI integration
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Workbench
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Pinned Engine
-        id: engine
-        uses: ./.github/actions/setup-pinned-engine
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-      - name: Read the example's source commit in Validations
-        id: example
-        run: echo "revision=$(node -p "require('./examples/cs-phoc/example.json').source.revision")" >> "$GITHUB_OUTPUT"
-      - name: Checkout Validations at the example's source commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: FAIRmorph/fairmorph-validations
-          ref: ${{ steps.example.outputs.revision }}
-          path: validations
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Exercise the Engine CLI against synthetic source files
-        env:
-          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
-        run: node scripts/test-project-setup.mjs
-      - name: Exercise RUN view and Darwin Core Archive export against synthetic source files
-        env:
-          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
-        run: node scripts/test-run-export.mjs
-      - name: Bundled example equals the Validations example kit
-        run: node scripts/sync-example.mjs --check --validations validations
-      - name: Exercise the bundled example with both answers
-        env:
-          FAIRMORPH_ENGINE_PYTHON: ${{ steps.engine.outputs.python }}
-        run: node scripts/test-example.mjs
+    # Also called by the Engine on its pull requests, with the Engine commit under review.
+    uses: ./.github/workflows/engine-integration.yml
 
   bundle:
     name: Bundled Engine through the example (${{ matrix.os }})

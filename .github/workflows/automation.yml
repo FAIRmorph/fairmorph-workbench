@@ -1,0 +1,160 @@
+name: Automation
+
+# Follow-up updates by the FAIRmorph automation app and the rules for automatic merges.
+# - engine-updated (sent by the Engine after a push to main whose checks passed): pin
+#   that Engine commit, re-resolve the tools lock against it, regenerate the metadata.
+# - example-updated (sent by Validations when its example kit changed on main): copy the
+#   example from that Validations commit.
+# - github-updated (sent by FAIRmorph/.github): follow its actions and reusable workflows.
+# Each opens a pull request of the app. It merges only when every required check passes,
+# including the bundled Engine run through the example, and only while it changes
+# nothing but the files listed under allowed-files below.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  repository_dispatch:
+    types: [engine-updated, example-updated, github-updated]
+  workflow_dispatch:
+    inputs:
+      update:
+        description: What to follow
+        type: choice
+        options: [engine, example, org-github]
+      revision:
+        description: Full commit SHA to follow
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  automatic-merge:
+    if: github.event_name == 'pull_request'
+    uses: FAIRmorph/.github/.github/workflows/automerge.yml@main
+    with:
+      allowed-files: |
+        ^ENGINE_REVISION$
+        ^requirements/tools\.txt$
+        ^examples/
+        ^CITATION\.cff$
+        ^codemeta\.json$
+        ^src-tauri/tauri\.conf\.json$
+        ^src-tauri/Cargo\.toml$
+        ^src-tauri/Cargo\.lock$
+        ^\.github/workflows/[^/]+\.ya?ml$
+    secrets: inherit
+
+  engine:
+    name: Follow the Engine
+    if: >-
+      (github.event_name == 'repository_dispatch' && github.event.action == 'engine-updated') ||
+      (github.event_name == 'workflow_dispatch' && inputs.update == 'engine')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Token of the automation app
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Checkout Workbench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+      - name: Pin the Engine commit
+        env:
+          REVISION: ${{ github.event.client_payload.revision || inputs.revision }}
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit SHA: $REVISION"; exit 1; }
+          echo "$REVISION" > ENGINE_REVISION
+      - name: Install the newly pinned Engine
+        uses: ./.github/actions/setup-pinned-engine
+      - name: Re-resolve the tools lock against the new Engine
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/tools.txt
+          python scripts/lock_tools.py --engine ./fairmorph-engine
+      - name: Regenerate the software metadata
+        uses: FAIRmorph/.github/actions/software-metadata@main
+        with:
+          write: "true"
+      - name: Open the pull request
+        uses: FAIRmorph/.github/actions/open-update-pr@main
+        with:
+          token: ${{ steps.app.outputs.token }}
+          app-slug: ${{ steps.app.outputs.app-slug }}
+          branch-prefix: automation/engine-pin-
+          revision: ${{ github.event.client_payload.revision || inputs.revision }}
+          paths: ENGINE_REVISION requirements/tools.txt CITATION.cff codemeta.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+          title: Pin Engine ${{ github.event.client_payload.revision || inputs.revision }}
+          body: |
+            Automated update by the FAIRmorph automation app.
+
+            The Engine's `main` moved to [`${{ github.event.client_payload.revision || inputs.revision }}`](https://github.com/FAIRmorph/fairmorph-engine/commit/${{ github.event.client_payload.revision || inputs.revision }}) and its checks passed. This pull request pins that commit in `ENGINE_REVISION`, re-resolves the tools lock against the Engine's runtime lock and regenerates the software metadata. It changes nothing else.
+
+            It merges automatically when every required check passes – the front-end and Rust tests, the Engine CLI integration and the bundled Engine run through the example with both answers. A change to any other file switches the automatic merge off; then the maintainer decides.
+
+  example:
+    name: Follow the example in Validations
+    if: >-
+      (github.event_name == 'repository_dispatch' && github.event.action == 'example-updated') ||
+      (github.event_name == 'workflow_dispatch' && inputs.update == 'example')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Token of the automation app
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Checkout Workbench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+      - name: Check the revision
+        env:
+          REVISION: ${{ github.event.client_payload.revision || inputs.revision }}
+        run: '[[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit SHA: $REVISION"; exit 1; }'
+      - name: Checkout Validations at that commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FAIRmorph/fairmorph-validations
+          ref: ${{ github.event.client_payload.revision || inputs.revision }}
+          path: validations
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Copy the example and record its source and checksums
+        env:
+          REVISION: ${{ github.event.client_payload.revision || inputs.revision }}
+        run: node scripts/sync-example.mjs --validations validations --revision "$REVISION"
+      - name: Open the pull request
+        uses: FAIRmorph/.github/actions/open-update-pr@main
+        with:
+          token: ${{ steps.app.outputs.token }}
+          app-slug: ${{ steps.app.outputs.app-slug }}
+          branch-prefix: automation/example-
+          revision: ${{ github.event.client_payload.revision || inputs.revision }}
+          paths: examples
+          title: Follow the example of Validations ${{ github.event.client_payload.revision || inputs.revision }}
+          body: |
+            Automated update by the FAIRmorph automation app.
+
+            The example kit in Validations changed at [`${{ github.event.client_payload.revision || inputs.revision }}`](https://github.com/FAIRmorph/fairmorph-validations/commit/${{ github.event.client_payload.revision || inputs.revision }}). This pull request copies it unchanged into `examples/` and records that commit and the SHA-256 of every file in `example.json`. It changes nothing else.
+
+            It merges automatically when every required check passes, including the example run with both answers through the pinned Engine, in Python and bundled. A change to any other file switches the automatic merge off; then the maintainer decides.
+
+  org-github:
+    if: >-
+      (github.event_name == 'repository_dispatch' && github.event.action == 'github-updated') ||
+      (github.event_name == 'workflow_dispatch' && inputs.update == 'org-github')
+    uses: FAIRmorph/.github/.github/workflows/pin-org-actions.yml@main
+    with:
+      revision: ${{ github.event.client_payload.revision || inputs.revision }}
+      generated-files: CITATION.cff codemeta.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+    secrets: inherit
