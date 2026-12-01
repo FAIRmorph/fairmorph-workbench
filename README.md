@@ -1,6 +1,6 @@
 # FAIRmorph Workbench
 
-[![Workbench CI on main](https://github.com/FAIRmorph/fairmorph-workbench/actions/workflows/ci.yaml/badge.svg?branch=main&event=push)](https://github.com/FAIRmorph/fairmorph-workbench/actions/workflows/ci.yaml?query=branch%3Amain+event%3Apush)
+[![CI on main](https://github.com/FAIRmorph/fairmorph-workbench/actions/workflows/ci.yaml/badge.svg?branch=main&event=push)](https://github.com/FAIRmorph/fairmorph-workbench/actions/workflows/ci.yaml?query=branch%3Amain+event%3Apush)
 
 **The FAIRmorph desktop app for researchers.**
 
