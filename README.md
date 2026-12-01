@@ -1,5 +1,7 @@
 # FAIRmorph Workbench
 
+[![Workbench CI on main](https://github.com/FAIRmorph/fairmorph-workbench/actions/workflows/ci.yaml/badge.svg?branch=main&event=push)](https://github.com/FAIRmorph/fairmorph-workbench/actions/workflows/ci.yaml?query=branch%3Amain+event%3Apush)
+
 **The FAIRmorph desktop app for researchers.**
 
 ## What this repository provides
@@ -7,17 +9,18 @@
 - **For whom:** Ecologists who want to publish their field data — for example a spreadsheet of animal counts — in a standard format, and should not need to program for it.
 - **What it does:** It asks plain questions about the data, such as *"Does `0` mean that none were found, or that nothing was counted?"*, shows every decision before anything happens, and turns the confirmed answers into documented processing.
 - **What you get:** A Darwin Core Archive, the format biodiversity portals such as GBIF and OBIS use, and a record of every value that was changed and why. The original files stay untouched.
+- **With the Engine:** The Workbench bundles the [FAIRmorph Engine](https://github.com/FAIRmorph/fairmorph-engine): the Engine does the processing, the Workbench asks the questions, shows the results and records who confirmed what.
 - **Try it:** Windows and Linux, offline and without an account, with a real example dataset, in about ten minutes.
 
 ## Part of FAIRmorph
 
-[FAIRmorph](https://www.fairmorph.org/) is open-source software that guides ecological researchers from raw field data to documented, checked and reusable data packages. It has three repositories: the [Engine](https://github.com/FAIRmorph/fairmorph-engine) processes and checks the data, the **Workbench** is the desktop app researchers work with, and [Validations](https://github.com/FAIRmorph/fairmorph-validations) tests the result on real, published data. The Workbench bundles the Engine: the Engine does the processing, the Workbench asks the questions, shows the results and records who confirmed what.
+[FAIRmorph](https://www.fairmorph.org/) is open-source software that guides ecological researchers from raw field data to documented, checked and reusable data packages. [How its parts fit together](https://www.fairmorph.org/guide/overview/#how-the-parts-fit-together).
 
 > **Proof of concept** for an application to Germany's Prototype Fund ([application and six-month plan, German](https://www.fairmorph.org/guide/prototype-fund/)). Package version `0.2.0`; not a finished no-code scientific application.
 
 ## Status
 
-**Demonstrated** means shown in the proof of concept and covered by tests — not ready for productive use. **Partial**: parts are demonstrated. **Planned**: goal of the funded development.
+Status in the [vocabulary of the FAIRmorph Specification](https://github.com/FAIRmorph/fairmorph-specification/blob/main/spec/01-overview.md#16-conventions).
 
 | Task | Status | Details |
 | --- | --- | --- |
@@ -58,6 +61,4 @@ The Workbench runs offline: no account, no telemetry, no automatic update check,
 
 ## How FAIRmorph is developed
 
-FAIRmorph is maintained by Titus Keuler. Code and documentation are written with AI assistance (Claude); every change is reviewed and released by the maintainer. The [AI policy](https://github.com/FAIRmorph/.github/blob/main/AI_POLICY.md) says what the assistant does and does not do.
-
-Contributions and questions are welcome — see the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
+[How FAIRmorph is developed](https://www.fairmorph.org/#how-fairmorph-is-developed) and the [contribution guide](https://github.com/FAIRmorph/.github/blob/main/CONTRIBUTING.md). Licensed under the [Apache License 2.0](LICENSE).
