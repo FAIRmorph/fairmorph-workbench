@@ -36,7 +36,9 @@ runs:
       env:
         OVERRIDE: ${{ inputs.revision }}
       run: |
-        if [ -n "$OVERRIDE" ]; then
+        # Another Engine commit only when the Engine calls the integration on its pull
+        # requests; in the Workbench's own runs always the commit in ENGINE_REVISION.
+        if [ -n "$OVERRIDE" ] && [ "$GITHUB_REPOSITORY" = "FAIRmorph/fairmorph-engine" ]; then
           echo "revision=$OVERRIDE" >> "$GITHUB_OUTPUT"
         else
           echo "revision=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/ENGINE_REVISION")" >> "$GITHUB_OUTPUT"
