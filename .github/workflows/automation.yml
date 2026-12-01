@@ -30,7 +30,7 @@ permissions: {}
 jobs:
   automatic-merge:
     if: github.event_name == 'pull_request'
-    uses: FAIRmorph/.github/.github/workflows/automerge.yml@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+    uses: FAIRmorph/.github/.github/workflows/automerge.yml@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
     with:
       allowed-files: |
         ^ENGINE_REVISION$
@@ -88,11 +88,11 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: -r requirements/tools.txt
           python scripts/lock_tools.py --engine ./fairmorph-engine
       - name: Regenerate the software metadata
-        uses: FAIRmorph/.github/actions/software-metadata@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+        uses: FAIRmorph/.github/actions/software-metadata@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
         with:
           write: "true"
       - name: Open the pull request
-        uses: FAIRmorph/.github/actions/open-update-pr@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+        uses: FAIRmorph/.github/actions/open-update-pr@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
         with:
           token: ${{ steps.app.outputs.token }}
           app-slug: ${{ steps.app.outputs.app-slug }}
@@ -158,7 +158,7 @@ jobs:
           REVISION: ${{ github.event.client_payload.revision || inputs.revision }}
         run: node scripts/sync-example.mjs --validations validations --revision "$REVISION"
       - name: Open the pull request
-        uses: FAIRmorph/.github/actions/open-update-pr@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+        uses: FAIRmorph/.github/actions/open-update-pr@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
         with:
           token: ${{ steps.app.outputs.token }}
           app-slug: ${{ steps.app.outputs.app-slug }}
@@ -177,7 +177,7 @@ jobs:
     if: >-
       (github.event_name == 'repository_dispatch' && github.event.action == 'github-updated') ||
       (github.event_name == 'workflow_dispatch' && inputs.update == 'org-github')
-    uses: FAIRmorph/.github/.github/workflows/pin-org-actions.yml@2f5475dfc29d4bbaeb5cfdddc8e787b912fe9652
+    uses: FAIRmorph/.github/.github/workflows/pin-org-actions.yml@00e95de0cc49e2d6dd1c87d50ea7732d57fe0c27
     with:
       revision: ${{ github.event.client_payload.revision || inputs.revision }}
       generated-files: CITATION.cff codemeta.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
