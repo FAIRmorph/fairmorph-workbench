@@ -1,4 +1,4 @@
-name: Engine CLI integration
+name: Engine CLI integration (reusable)
 
 # Drives the Engine command line as the Workbench does, against synthetic files and the
 # bundled example with both answers. Called by the Workbench CI with the pinned Engine,

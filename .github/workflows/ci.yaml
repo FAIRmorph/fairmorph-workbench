@@ -1,4 +1,4 @@
-name: Workbench CI
+name: CI
 
 # Every check of the Workbench, on every pull request and every push to main: front-end
 # and Rust tests on Linux and Windows, the Engine command line driven as the Workbench
@@ -31,7 +31,7 @@ jobs:
       - uses: FAIRmorph/.github/actions/software-metadata@bcfc2b969a7fb164914ae382fdea812bd512a355
 
   checks:
-    name: PR checks (Linux)
+    name: Front end and Rust (Linux)
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout Workbench
@@ -89,6 +89,7 @@ jobs:
         run: pnpm test:rust
 
   windows:
+    name: Front end and Rust (Windows)
     runs-on: windows-latest
     steps:
       - name: Checkout Workbench
@@ -122,15 +123,21 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
   integration:
+    name: Integration
     # Also called by the Engine on its pull requests, with the Engine commit under review.
     uses: ./.github/workflows/engine-integration.yml
 
   bundle:
-    name: Bundled Engine through the example (${{ matrix.os }})
+    name: Bundled Engine through the example (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest]
+        include:
+          - os: ubuntu-22.04
+            label: Linux
+          - os: windows-latest
+            label: Windows
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout Workbench
