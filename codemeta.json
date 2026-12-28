@@ -51,7 +51,7 @@
     "Windows"
   ],
   "softwareRequirements": [
-    "https://github.com/fairmorph/fairmorph-engine/tree/3b06a07e470bef10d676235130f293b967f2e9e7"
+    "https://github.com/fairmorph/fairmorph-engine/tree/8c68d4587aed565a4fdc1d9bad6d1670654178a5"
   ],
   "applicationCategory": "Research Data Curation, Desktop Prototype",
   "keywords": [
